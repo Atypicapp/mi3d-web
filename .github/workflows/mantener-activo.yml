@@ -1,0 +1,30 @@
+# Supabase pausa los proyectos gratuitos tras una semana sin uso.
+# Esta tarea hace una consulta mínima cada día para que no pase
+# (por ejemplo, si os vais de vacaciones y no abrís la app).
+# La dirección y la clave pública se leen de src/config.ts, como en TimiCal Web.
+name: Mantener Supabase activo
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Consulta diaria
+        run: |
+          set -euo pipefail
+          URL=$(grep -oE "https://[a-z0-9]+\.supabase\.co" src/config.ts | head -1)
+          KEY=$(grep -oE "sb_publishable_[A-Za-z0-9_-]+" src/config.ts | head -1)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "::error::No se encuentran la dirección o la clave en src/config.ts"; exit 1
+          fi
+          curl -sS --fail -X POST "$URL/rest/v1/rpc/ping" \
+            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}'
+          echo
