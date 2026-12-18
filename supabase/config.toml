@@ -1,0 +1,5 @@
+# Configuración mínima para la CLI de Supabase (migraciones desde GitHub Actions).
+project_id = "mi3d-web"
+
+[db]
+major_version = 17

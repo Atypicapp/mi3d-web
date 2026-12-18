@@ -1,0 +1,34 @@
+name: Copia de seguridad semanal
+
+# Descarga todos los datos de Supabase y los guarda 90 días como archivo del workflow.
+on:
+  schedule:
+    - cron: '43 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  copia:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
+      - name: Volcar datos y estructura
+        run: |
+          mkdir -p copia
+          supabase db dump --linked --data-only --schema public -f copia/datos.sql
+          supabase db dump --linked --schema public -f copia/estructura.sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: copia-mi3d-${{ github.run_number }}
+          path: copia/
+          retention-days: 90
