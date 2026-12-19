@@ -1,5 +1,10 @@
+import type { Opt } from './models';
+
 type Child = Node | string | number | null | undefined | false;
 type Props = Record<string, unknown>;
+
+/** Mientras sea true, la app no se vuelve a dibujar sola (importaciones largas, edición...). */
+export const lock = { busy: false };
 
 /** Crea un elemento HTML: h('div', { class: 'x', onclick: fn }, 'texto', otroElemento) */
 export function h<K extends keyof HTMLElementTagNameMap>(
@@ -35,65 +40,112 @@ export const toNum = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
+export const duration = (minutes: number): string => {
+  const total = Math.round(minutes);
+  const hh = Math.floor(total / 60);
+  const mm = total % 60;
+  if (hh === 0) return `${mm} min`;
+  return mm === 0 ? `${hh} h` : `${hh} h ${mm} min`;
+};
+
+export const norm = (s: string): string =>
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// -- Acceso a campos anidados con "supplier.name" ---------------------------------------------
+
+export function getPath(obj: any, path: string): any {
+  return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+}
+
+export function setPath(obj: any, path: string, value: unknown): void {
+  const keys = path.split('.');
+  let o = obj;
+  for (let i = 0; i < keys.length - 1; i++) {
+    if (o[keys[i]] == null || typeof o[keys[i]] !== 'object') o[keys[i]] = {};
+    o = o[keys[i]];
+  }
+  o[keys[keys.length - 1]] = value;
+}
+
+// -- Formulario emergente --------------------------------------------------------------------
+
 export interface Field {
   key: string;
   label: string;
-  type?: 'text' | 'number' | 'color' | 'select' | 'textarea';
-  options?: string[];
-  step?: string;
+  type?: 'text' | 'number' | 'color' | 'select' | 'textarea' | 'checkbox' | 'tags';
+  choices?: Opt[];
   suffix?: string;
+  hint?: string;
 }
 
-/** Formulario emergente genérico (alta y edición). */
-export function openForm(opts: {
+/** Formulario emergente genérico (alta y edición). Edita una copia: solo cambia algo al pulsar Guardar. */
+export function openForm<T extends Record<string, any>>(opts: {
   title: string;
   fields: Field[];
-  initial: Record<string, unknown>;
-  onSave: (values: Record<string, unknown>) => Promise<void> | void;
+  initial: T;
+  onSave: (values: T) => Promise<void> | void;
   onDelete?: () => Promise<void> | void;
+  extra?: HTMLElement[];
 }): void {
+  const draft = structuredClone(opts.initial) as T;
   const inputs = new Map<string, HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>();
 
   const rows = opts.fields.map((f) => {
-    const cur = opts.initial[f.key];
+    const cur = getPath(draft, f.key);
     let input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
     if (f.type === 'select') {
-      input = h(
-        'select',
-        {},
-        ...(f.options ?? []).map((o) => h('option', { value: o, selected: o === cur ? true : undefined }, o))
-      );
-      (input as HTMLSelectElement).value = String(cur ?? f.options?.[0] ?? '');
+      input = h('select', {}, ...(f.choices ?? []).map((o) => h('option', { value: o.value }, o.label)));
+      (input as HTMLSelectElement).value = String(cur ?? f.choices?.[0]?.value ?? '');
     } else if (f.type === 'textarea') {
       input = h('textarea', { rows: 3 });
       input.value = String(cur ?? '');
     } else if (f.type === 'color') {
-      input = h('input', { type: 'color', value: String(cur ?? '#888888') });
+      input = h('input', { type: 'color', value: String(cur || '#888888').slice(0, 7) });
+    } else if (f.type === 'checkbox') {
+      input = h('input', { type: 'checkbox', checked: Boolean(cur) });
+    } else if (f.type === 'tags') {
+      input = h('input', { type: 'text', value: Array.isArray(cur) ? cur.join(', ') : '' });
     } else if (f.type === 'number') {
-      input = h('input', { type: 'text', inputmode: 'decimal', value: cur === undefined ? '' : String(cur) });
+      input = h('input', { type: 'text', inputmode: 'decimal', value: cur === undefined || cur === null ? '' : String(cur) });
     } else {
       input = h('input', { type: 'text', value: String(cur ?? '') });
     }
     inputs.set(f.key, input);
+    const text = f.label + (f.suffix ? ` (${f.suffix})` : '');
+    if (f.type === 'checkbox') {
+      return h('label', { class: 'field check' }, input, h('span', {}, text));
+    }
     return h(
       'label',
       { class: 'field' },
-      h('span', { class: 'field-label' }, f.label + (f.suffix ? ` (${f.suffix})` : '')),
-      input
+      h('span', { class: 'field-label' }, text),
+      input,
+      f.hint ? h('small', { class: 'muted' }, f.hint) : null
     );
   });
 
-  const close = () => overlay.remove();
+  const close = () => {
+    overlay.remove();
+    lock.busy = false;
+  };
 
   const save = h('button', { class: 'btn primary', type: 'button' }, 'Guardar');
   save.addEventListener('click', async () => {
-    const values: Record<string, unknown> = { ...opts.initial };
     for (const f of opts.fields) {
       const el = inputs.get(f.key)!;
-      values[f.key] = f.type === 'number' ? toNum(el.value) : el.value.trim();
+      let v: unknown;
+      if (f.type === 'number') v = toNum((el as HTMLInputElement).value);
+      else if (f.type === 'checkbox') v = (el as HTMLInputElement).checked;
+      else if (f.type === 'tags')
+        v = (el as HTMLInputElement).value
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean);
+      else v = (el as HTMLInputElement).value.trim();
+      setPath(draft, f.key, v);
     }
     save.setAttribute('disabled', '');
-    await opts.onSave(values);
+    await opts.onSave(draft);
     close();
   });
 
@@ -120,7 +172,8 @@ export function openForm(opts: {
   const overlay = h(
     'div',
     { class: 'overlay', onclick: (e: Event) => e.target === overlay && close() },
-    h('div', { class: 'sheet' }, h('h2', {}, opts.title), ...rows, h('div', { class: 'sheet-actions' }, ...buttons))
+    h('div', { class: 'sheet' }, h('h2', {}, opts.title), ...rows, ...(opts.extra ?? []), h('div', { class: 'sheet-actions' }, ...buttons))
   );
+  lock.busy = true;
   document.body.append(overlay);
 }

@@ -1,50 +1,50 @@
+import { catalogue } from '../data';
+import { compute } from '../engine';
+import { costPerGram, filamentName, isLowStock, supplyName, totalGrams } from '../models';
 import { list } from '../store';
 import { eur, h, num } from '../ui';
-import type { Filament, Printer } from '../types';
 
 export function dashboardView(): HTMLElement {
-  const filaments = list<Filament>('filament');
-  const printers = list<Printer>('printer');
+  const cat = catalogue();
+  const filaments = cat.filaments.filter((f) => !f.archived);
+  const supplies = cat.supplies.filter((s) => !s.archived);
+  const clients = list('client').filter((d) => !d.data.archived).length;
 
-  const stockG = filaments.reduce((a, f) => a + (f.data.remainingG || 0), 0);
-  const stockValue = filaments.reduce(
-    (a, f) => a + (f.data.spoolWeightG > 0 ? ((f.data.remainingG || 0) * f.data.spoolPrice) / f.data.spoolWeightG : 0),
-    0
-  );
-  const low = filaments.filter((f) => f.data.remainingG > 0 && f.data.remainingG < 150);
-  const empty = filaments.filter((f) => f.data.remainingG <= 0);
+  const stockG = filaments.reduce((a, f) => a + totalGrams(f), 0);
+  const stockValue = filaments.reduce((a, f) => a + totalGrams(f) * costPerGram(f), 0);
+  const low = filaments.filter(isLowStock);
+  const lowSupplies = supplies.filter((s) => s.lowStockThreshold > 0 && s.stock <= s.lowStockThreshold);
+  const avgMargin = cat.jobs.length ? cat.jobs.reduce((a, j) => a + compute(j, cat).marginPercent, 0) / cat.jobs.length : 0;
 
-  const stat = (label: string, value: string) =>
-    h('div', { class: 'stat' }, h('small', {}, label), h('strong', {}, value));
+  const stat = (text: string, value: string) => h('div', { class: 'stat' }, h('small', {}, text), h('strong', {}, value));
 
   return h(
     'section',
     {},
-    h('header', { class: 'page-head' }, h('h1', {}, 'Inicio')),
-    h(
-      'div',
-      { class: 'stats' },
-      stat('Filamentos', String(filaments.length)),
-      stat('Impresoras', String(printers.length)),
-      stat('Stock', `${num(stockG / 1000, 2)} kg`),
-      stat('Valor del stock', eur(stockValue))
+    h('header', { class: 'page-head' }, h('h1', {}, cat.settings.studioName || 'Mi3D')),
+    h('div', { class: 'stats' },
+      stat('Cálculos', String(cat.jobs.length)),
+      stat('Clientes', String(clients)),
+      stat('Filamento en stock', `${num(stockG / 1000, 2)} kg`),
+      stat('Valor del filamento', eur(stockValue)),
+      stat('Impresoras', String(cat.printers.length)),
+      stat('Margen medio', cat.jobs.length ? `${num(avgMargin, 0)} %` : '—')
     ),
-    low.length || empty.length
-      ? h(
-          'div',
-          { class: 'card' },
+    low.length || lowSupplies.length
+      ? h('div', { class: 'card' },
           h('h3', {}, 'Reponer pronto'),
-          ...empty.map((f) => h('div', { class: 'line' }, h('span', {}, f.data.name), h('span', {}, 'Agotado'))),
-          ...low.map((f) =>
-            h('div', { class: 'line' }, h('span', {}, f.data.name), h('span', {}, `${num(f.data.remainingG, 0)} g`))
-          )
+          ...low.map((f) => h('div', { class: 'line' }, h('span', {}, `${f.brand} ${filamentName(f)}`.trim()), h('span', { class: 'warn' }, totalGrams(f) <= 0 ? 'Agotado' : `${num(totalGrams(f), 0)} g`))),
+          ...lowSupplies.map((s) => h('div', { class: 'line' }, h('span', {}, supplyName(s)), h('span', { class: 'warn' }, `${num(s.stock, 1)} ${s.unit}`)))
         )
       : null,
-    h(
-      'div',
-      { class: 'card' },
+    cat.jobs.length === 0 && filaments.length === 0
+      ? h('div', { class: 'card' },
+          h('h3', {}, 'Primeros pasos'),
+          h('p', { class: 'muted' }, 'Importa tus datos de la app de iPhone desde Más › Importar, o empieza añadiendo filamentos e impresoras.'),
+          h('a', { class: 'btn primary block', href: '#/mas/importar' }, 'Importar datos de I3D'))
+      : null,
+    h('div', { class: 'card' },
       h('h3', {}, 'Próximamente'),
-      h('p', { class: 'muted' }, 'Pedidos, clientes, presupuestos, catálogos, ofertas y estadísticas llegan en las siguientes fases.')
-    )
+      h('p', { class: 'muted' }, 'Pedidos, presupuestos y proformas en PDF, catálogos, ofertas, cola de impresión, gastos y estadísticas.'))
   );
 }

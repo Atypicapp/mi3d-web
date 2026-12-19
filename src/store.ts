@@ -1,8 +1,10 @@
 import { STUDIO } from './config';
+import * as idb from './db';
+import { nowIso, uuid } from './models';
 import { supabase } from './supabase';
 
-/** Un documento de la base de datos (filamento, impresora, pedido...). */
-export interface Doc<T = Record<string, unknown>> {
+/** Un documento de la base de datos (filamento, impresora, pedido...). `data` es el JSON de la app de iPhone. */
+export interface Doc<T = Record<string, any>> {
   id: string;
   studio: string;
   kind: string;
@@ -11,56 +13,38 @@ export interface Doc<T = Record<string, unknown>> {
   updated_at: string;
 }
 
-const CACHE_KEY = 'mi3d:cache:v1';
-const QUEUE_KEY = 'mi3d:queue:v1';
-const SYNC_KEY = 'mi3d:lastsync:v1';
-
 const docs = new Map<string, Doc>();
-let queue: Doc[] = [];
+let queue = new Map<string, Doc>();
 let lastSync = '';
 let started = false;
+let loaded = false;
+/** true cuando ya se ha leído la caché local (antes de eso las listas están vacías). */
+export const isLoaded = (): boolean => loaded;
 const listeners = new Set<() => void>();
 
 export type SyncState = 'ok' | 'sincronizando' | 'sin conexión';
 let syncState: SyncState = 'sincronizando';
 export const getSyncState = (): SyncState => syncState;
-export const pendingCount = (): number => queue.length;
+export const pendingCount = (): number => queue.size;
 
 function setState(s: SyncState) {
   syncState = s;
   notify();
 }
 
+let notifyTimer: number | undefined;
 function notify() {
-  listeners.forEach((fn) => fn());
+  // Agrupa avisos seguidos (una importación o una descarga larga cambia miles de filas).
+  if (notifyTimer !== undefined) return;
+  notifyTimer = window.setTimeout(() => {
+    notifyTimer = undefined;
+    listeners.forEach((fn) => fn());
+  }, 30);
 }
 
 export function onChange(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
-}
-
-function read<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function write(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* almacenamiento lleno o bloqueado: la app sigue funcionando en memoria */
-  }
-}
-
-function persist() {
-  write(CACHE_KEY, Array.from(docs.values()));
-  write(QUEUE_KEY, queue);
-  write(SYNC_KEY, lastSync);
 }
 
 function apply(row: Doc) {
@@ -69,26 +53,36 @@ function apply(row: Doc) {
   if (row.updated_at > lastSync) lastSync = row.updated_at;
 }
 
+const SYNC_FIELDS = ['id', 'studio', 'kind', 'data', 'deleted', 'updated_at'] as const;
+const clean = (d: Doc): Doc => {
+  const o: Partial<Doc> = {};
+  for (const k of SYNC_FIELDS) (o as Record<string, unknown>)[k] = d[k];
+  return o as Doc;
+};
+
 /** Arranca la sincronización: caché local + descarga + tiempo real. */
 export async function start(): Promise<void> {
   if (started) return;
   started = true;
-  for (const d of read<Doc[]>(CACHE_KEY, [])) docs.set(d.id, d);
-  queue = read<Doc[]>(QUEUE_KEY, []);
-  lastSync = read<string>(SYNC_KEY, '');
+
+  for (const d of await idb.all<Doc>('docs')) docs.set(d.id, d);
+  for (const d of await idb.all<Doc>('queue')) queue.set(d.id, d);
+  lastSync = (await idb.getMeta<string>('lastSync')) ?? '';
+  loaded = true;
   notify();
 
   await pull();
   await flush();
+  await purgeLegacy();
 
   supabase
     .channel('docs-cambios')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: `studio=eq.${STUDIO}` }, (payload) => {
       const row = payload.new as Doc | undefined;
       if (row && row.id) {
-        docs.set(row.id, row);
-        if (row.updated_at > lastSync) lastSync = row.updated_at;
-        persist();
+        apply(row);
+        void idb.putMany('docs', [clean(row)]);
+        void idb.setMeta('lastSync', lastSync);
         notify();
       }
     })
@@ -110,21 +104,27 @@ export async function pull(): Promise<void> {
     setState('sincronizando');
     const pageSize = 1000;
     let from = 0;
+    const fresh: Doc[] = [];
     for (;;) {
       let q = supabase
         .from('docs')
         .select('id, studio, kind, data, deleted, updated_at')
         .eq('studio', STUDIO)
         .order('updated_at', { ascending: true })
+        .order('id', { ascending: true })
         .range(from, from + pageSize - 1);
-      if (lastSync) q = q.gt('updated_at', lastSync);
+      if (lastSync) q = q.gte('updated_at', lastSync);
       const { data, error } = await q;
       if (error) throw error;
-      for (const row of (data ?? []) as Doc[]) apply(row);
+      for (const row of (data ?? []) as Doc[]) {
+        fresh.push(row);
+      }
       if (!data || data.length < pageSize) break;
       from += pageSize;
     }
-    persist();
+    for (const row of fresh) apply(row);
+    await idb.putMany('docs', fresh.map(clean));
+    await idb.setMeta('lastSync', lastSync);
     setState('ok');
   } catch {
     setState('sin conexión');
@@ -133,46 +133,55 @@ export async function pull(): Promise<void> {
 
 /** Envía al servidor los cambios hechos sin conexión. */
 export async function flush(): Promise<void> {
-  if (queue.length === 0) return;
-  const batch = queue.slice();
-  const { error } = await supabase
-    .from('docs')
-    .upsert(batch.map(({ id, studio, kind, data, deleted }) => ({ id, studio, kind, data, deleted })));
-  if (error) {
-    setState('sin conexión');
-    return;
+  if (queue.size === 0) return;
+  const batch = Array.from(queue.values());
+  const chunk = 200;
+  for (let i = 0; i < batch.length; i += chunk) {
+    const part = batch.slice(i, i + chunk);
+    const { error } = await supabase
+      .from('docs')
+      .upsert(part.map(({ id, studio, kind, data, deleted }) => ({ id, studio, kind, data, deleted })));
+    if (error) {
+      setState('sin conexión');
+      return;
+    }
+    const done: string[] = [];
+    for (const d of part) {
+      // Si mientras tanto se volvió a editar, se conserva la versión nueva en la cola.
+      if (queue.get(d.id)?.updated_at === d.updated_at) {
+        queue.delete(d.id);
+        done.push(d.id);
+      }
+    }
+    await idb.removeKeys('queue', done);
   }
-  const sent = new Set(batch.map((d) => d.id + '@' + d.updated_at));
-  queue = queue.filter((d) => !sent.has(d.id + '@' + d.updated_at));
-  persist();
   setState('ok');
 }
 
-export function list<T = Record<string, unknown>>(kind: string): Doc<T>[] {
+export function list<T = Record<string, any>>(kind: string): Doc<T>[] {
   return Array.from(docs.values())
     .filter((d) => d.kind === kind && !d.deleted)
     .sort((a, b) => a.updated_at.localeCompare(b.updated_at)) as Doc<T>[];
 }
 
-export function get<T = Record<string, unknown>>(id: string): Doc<T> | undefined {
+export function get<T = Record<string, any>>(id: string): Doc<T> | undefined {
   const d = docs.get(id);
   return d && !d.deleted ? (d as Doc<T>) : undefined;
 }
 
+function stage(doc: Doc) {
+  docs.set(doc.id, doc);
+  queue.set(doc.id, doc);
+  void idb.putMany('docs', [clean(doc)]);
+  void idb.putMany('queue', [clean(doc)]);
+}
+
 /** Crea o modifica un documento. Se guarda al momento en el móvil y se envía en cuanto hay red. */
-export async function save<T extends Record<string, unknown>>(kind: string, data: T, id?: string): Promise<string> {
-  const docId = id ?? crypto.randomUUID();
-  const doc: Doc = {
-    id: docId,
-    studio: STUDIO,
-    kind,
-    data,
-    deleted: false,
-    updated_at: new Date().toISOString()
-  };
-  docs.set(docId, doc);
-  queue = queue.filter((q) => q.id !== docId).concat(doc);
-  persist();
+export async function save<T extends Record<string, any>>(kind: string, data: T, id?: string): Promise<string> {
+  const docId = id ?? (typeof data.id === 'string' ? data.id : uuid());
+  const payload: Record<string, any> = { ...data };
+  if ('updatedAt' in payload) payload.updatedAt = nowIso();
+  stage({ id: docId, studio: STUDIO, kind, data: payload, deleted: false, updated_at: new Date().toISOString() });
   notify();
   await flush();
   return docId;
@@ -182,25 +191,59 @@ export async function save<T extends Record<string, unknown>>(kind: string, data
 export async function remove(id: string): Promise<void> {
   const current = docs.get(id);
   if (!current) return;
-  const doc: Doc = { ...current, deleted: true, updated_at: new Date().toISOString() };
-  docs.set(id, doc);
-  queue = queue.filter((q) => q.id !== id).concat(doc);
-  persist();
+  stage({ ...current, deleted: true, updated_at: new Date().toISOString() });
   notify();
   await flush();
 }
 
+/** Carga masiva (importación): va directa al servidor por lotes y actualiza la caché local. */
+export async function saveMany(
+  rows: { id: string; kind: string; data: Record<string, any> }[],
+  onProgress?: (done: number, total: number) => void
+): Promise<void> {
+  const chunk = 100;
+  for (let i = 0; i < rows.length; i += chunk) {
+    const part = rows.slice(i, i + chunk).map((r) => ({
+      id: r.id,
+      studio: STUDIO,
+      kind: r.kind,
+      data: r.data,
+      deleted: false
+    }));
+    const { data, error } = await supabase
+      .from('docs')
+      .upsert(part)
+      .select('id, studio, kind, data, deleted, updated_at');
+    if (error) throw error;
+    const back = (data ?? []) as Doc[];
+    for (const row of back) apply(row);
+    await idb.putMany('docs', back.map(clean));
+    onProgress?.(Math.min(i + chunk, rows.length), rows.length);
+  }
+  await idb.setMeta('lastSync', lastSync);
+  notify();
+}
+
+/** Una sola vez: elimina las pruebas de la primera versión (con otro formato de datos). */
+async function purgeLegacy(): Promise<void> {
+  if (await idb.getMeta<boolean>('legacyPurged')) return;
+  const legacy = Array.from(docs.values()).filter(
+    (d) => !d.deleted && (d.kind === 'filament' || d.kind === 'printer') && typeof d.data?.id !== 'string'
+  );
+  for (const d of legacy) stage({ ...d, deleted: true, updated_at: new Date().toISOString() });
+  if (legacy.length) {
+    notify();
+    await flush();
+  }
+  await idb.setMeta('legacyPurged', true);
+}
+
 /** Borra la caché local (al cerrar sesión). */
-export function clearLocal(): void {
+export async function clearLocal(): Promise<void> {
   docs.clear();
-  queue = [];
+  queue = new Map();
   lastSync = '';
   started = false;
-  try {
-    localStorage.removeItem(CACHE_KEY);
-    localStorage.removeItem(QUEUE_KEY);
-    localStorage.removeItem(SYNC_KEY);
-  } catch {
-    /* nada */
-  }
+  loaded = false;
+  await idb.clearAll();
 }

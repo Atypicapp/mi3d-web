@@ -1,89 +1,102 @@
 import './style.css';
 import { onChange, start } from './store';
 import { supabase } from './supabase';
-import { h } from './ui';
-import { calculatorView } from './views/calculator';
+import { h, lock } from './ui';
 import { dashboardView } from './views/dashboard';
-import { filamentsView } from './views/filaments';
+import { clientsView, filamentsView, printersView, suppliesView } from './views/inventory';
+import { jobEditorView, jobsView } from './views/jobs';
 import { loginView } from './views/login';
-import { printersView } from './views/printers';
-import { settingsView } from './views/settings';
+import { importView, moreView, settingsView } from './views/more';
 
 const app = document.getElementById('app')!;
 
 const tabs = [
   { id: 'inicio', label: 'Inicio', icon: '🏠' },
+  { id: 'calcular', label: 'Calcular', icon: '🧮' },
   { id: 'filamentos', label: 'Filamentos', icon: '🧵' },
-  { id: 'impresoras', label: 'Impresoras', icon: '🖨️' },
-  { id: 'calculadora', label: 'Calculadora', icon: '🧮' },
-  { id: 'ajustes', label: 'Ajustes', icon: '⚙️' }
+  { id: 'clientes', label: 'Clientes', icon: '👥' },
+  { id: 'mas', label: 'Más', icon: '⋯' }
 ];
 
 let email = '';
 let signedIn = false;
 
-const current = (): string => {
-  const id = location.hash.replace('#/', '');
-  return tabs.some((t) => t.id === id) ? id : 'inicio';
-};
+function route(): { tab: string; sub: string } {
+  const parts = location.hash.replace(/^#\/?/, '').split('/');
+  const tab = tabs.some((t) => t.id === parts[0]) ? parts[0] : 'inicio';
+  return { tab, sub: parts[1] ?? '' };
+}
 
-function render() {
+function view(tab: string, sub: string): HTMLElement {
+  switch (tab) {
+    case 'calcular':
+      return sub ? jobEditorView(sub) : jobsView();
+    case 'filamentos':
+      return filamentsView();
+    case 'clientes':
+      return clientsView();
+    case 'mas':
+      if (sub === 'impresoras') return printersView();
+      if (sub === 'suministros') return suppliesView();
+      if (sub === 'ajustes') return settingsView();
+      if (sub === 'importar') return importView();
+      return moreView(email, () => {
+        signedIn = false;
+        render(true);
+      });
+    default:
+      return dashboardView();
+  }
+}
+
+let lastKey = '';
+
+/** `force`: dibujar aunque haya algo abierto (cambio de pantalla hecho por la persona). */
+function render(force = false) {
   if (!signedIn) {
     app.replaceChildren(loginView(() => void boot()));
     return;
   }
+  const { tab, sub } = route();
+  const key = `${tab}/${sub}`;
+  const navigated = key !== lastKey;
 
-  // No se vuelve a pintar mientras hay un formulario abierto (para no perder lo escrito).
-  if (document.querySelector('.overlay')) return;
-  // Ni mientras se escribe en la calculadora.
-  const active = document.activeElement;
-  if (active && active.tagName === 'INPUT' && current() === 'calculadora') return;
-
-  const id = current();
-  const view =
-    id === 'filamentos'
-      ? filamentsView()
-      : id === 'impresoras'
-        ? printersView()
-        : id === 'calculadora'
-          ? calculatorView()
-          : id === 'ajustes'
-            ? settingsView(email, () => {
-                signedIn = false;
-                render();
-              })
-            : dashboardView();
+  if (!force && !navigated) {
+    // Los avisos de sincronización no deben borrar lo que se está escribiendo.
+    if (lock.busy || document.querySelector('.overlay')) return;
+    const active = document.activeElement;
+    if (active && ['INPUT', 'SELECT', 'TEXTAREA'].includes(active.tagName) && document.querySelector('.page')?.contains(active)) return;
+    // El editor de cálculos guarda su propio estado: no se redibuja por avisos de sincronización.
+    if (tab === 'calcular' && sub && document.querySelector('[data-editor]')) return;
+  }
+  lastKey = key;
 
   const nav = h(
     'nav',
     { class: 'tabbar' },
     ...tabs.map((t) =>
-      h(
-        'a',
-        { href: `#/${t.id}`, class: t.id === id ? 'tab active' : 'tab' },
-        h('span', { class: 'tab-icon' }, t.icon),
-        h('span', {}, t.label)
-      )
+      h('a', { href: `#/${t.id}`, class: t.id === tab ? 'tab active' : 'tab' }, h('span', { class: 'tab-icon' }, t.icon), h('span', {}, t.label))
     )
   );
-
-  app.replaceChildren(h('main', { class: 'page' }, view), nav);
+  const scroll = navigated ? 0 : window.scrollY;
+  app.replaceChildren(h('main', { class: 'page' }, view(tab, sub)), nav);
+  window.scrollTo(0, scroll);
 }
 
 async function boot() {
   const { data } = await supabase.auth.getSession();
   signedIn = !!data.session;
   email = data.session?.user.email ?? '';
-  render();
+  render(true);
   if (signedIn) void start();
 }
 
-window.addEventListener('hashchange', render);
-onChange(render);
+window.addEventListener('hashchange', () => render());
+onChange(() => render());
 supabase.auth.onAuthStateChange((event) => {
   if (event === 'SIGNED_OUT') {
     signedIn = false;
-    render();
+    render(true);
   }
 });
 

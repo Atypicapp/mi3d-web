@@ -20,7 +20,13 @@ sin cuenta de desarrollador de Apple y sin renovaciones.
 ## Secretos de GitHub necesarios
 `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_ID`, `SUPABASE_DB_PASSWORD`.
 
+## Funciones (v0.2)
+- Calcular: motor de costes idéntico al de la app de iPhone (material, electricidad, máquina, fallos, mano de obra, extras, ferretería, piezas, IVA, comisiones, redondeo y precios sugeridos).
+- Filamentos, impresoras, ferretería y embalaje, clientes y ajustes del estudio.
+- Importar la copia de datos de I3D (`I3D-datos.json`): Más › Importar. Las imágenes pasan a Storage.
+- Pendiente: pedidos, presupuestos/proformas en PDF, catálogos y web pública, ofertas, cola de impresión, gastos, estadísticas, montaje 3D.
+
 ## Datos
-Todo se guarda en una tabla `docs` (un documento JSON por filamento, impresora, pedido...).
+Todo se guarda en una tabla `docs` (un documento JSON por filamento, impresora, pedido...) con los mismos nombres de campo que la app de iPhone.
 La app guarda al momento en el móvil, envía los cambios en cuanto hay red y los recibe en tiempo real.
 Los borrados son lógicos (`deleted = true`) para que lleguen al otro dispositivo.
