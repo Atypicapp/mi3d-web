@@ -1,4 +1,5 @@
 import './style.css';
+import { registerSW } from 'virtual:pwa-register';
 import { onChange, start } from './store';
 import { supabase } from './supabase';
 import { h, lock } from './ui';
@@ -13,12 +14,15 @@ import { productEditorView, productsView } from './views/products';
 
 const app = document.getElementById('app')!;
 
+const svg = (inner: string): string =>
+  `<svg class="ico" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${inner}</svg>`;
+
 const tabs = [
-  { id: 'inicio', label: 'Inicio', icon: '🏠' },
-  { id: 'pedidos', label: 'Pedidos', icon: '🧾' },
-  { id: 'calcular', label: 'Calcular', icon: '🧮' },
-  { id: 'inventario', label: 'Inventario', icon: '🧵' },
-  { id: 'mas', label: 'Más', icon: '⋯' }
+  { id: 'inicio', label: 'Inicio', icon: svg('<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5a1 1 0 0 0 1 1H10v-5.5h4v5.5h3.5a1 1 0 0 0 1-1V10"/>') },
+  { id: 'pedidos', label: 'Pedidos', icon: svg('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8h5M9.5 12h5"/>') },
+  { id: 'calcular', label: 'Calcular', icon: svg('<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 7h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/>') },
+  { id: 'inventario', label: 'Inventario', icon: svg('<path d="m3.5 7.5 8.5-4.5 8.5 4.5v9L12 21l-8.5-4.5z"/><path d="m3.5 7.5 8.5 4.5 8.5-4.5M12 12v9"/>') },
+  { id: 'mas', label: 'Más', icon: svg('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>') }
 ];
 
 let email = '';
@@ -92,9 +96,11 @@ function render(force = false) {
   const nav = h(
     'nav',
     { class: 'tabbar' },
-    ...tabs.map((t) =>
-      h('a', { href: `#/${t.id}`, class: t.id === tab ? 'tab active' : 'tab' }, h('span', { class: 'tab-icon' }, t.icon), h('span', {}, t.label))
-    )
+    ...tabs.map((t) => {
+      const icon = h('span', { class: 'tab-icon' });
+      icon.innerHTML = t.icon;
+      return h('a', { href: `#/${t.id}`, class: t.id === tab ? 'tab active' : 'tab' }, icon, h('span', {}, t.label));
+    })
   );
   const scroll = navigated ? 0 : window.scrollY;
   app.replaceChildren(h('main', { class: 'page' }, view(tab, sub, third)), nav);
@@ -115,6 +121,20 @@ supabase.auth.onAuthStateChange((event) => {
   if (event === 'SIGNED_OUT') {
     signedIn = false;
     render(true);
+  }
+});
+
+// Cada vez que se abre la app se comprueba si hay una versión nueva y, si la hay, se recarga sola.
+const updateSW = registerSW({
+  immediate: true,
+  onNeedRefresh() {
+    void updateSW(true);
+  },
+  onRegisteredSW(_url, reg) {
+    if (!reg) return;
+    const check = () => void reg.update().catch(() => undefined);
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check());
+    setInterval(check, 30 * 60 * 1000);
   }
 });
 

@@ -1,15 +1,20 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import pkg from './package.json';
+
+const version: string = pkg.version;
 
 // La web se publica en https://atypicapp.github.io/mi3d-web/
 const base = '/mi3d-web/';
 
 export default defineConfig({
   base,
+  define: { __APP_VERSION__: JSON.stringify(version) },
   build: { target: 'es2022', sourcemap: false },
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false,
       includeAssets: ['favicon.png', 'icons/apple-touch-icon.png'],
       manifest: {
         name: 'Mi3D',

@@ -42,7 +42,7 @@ export function moreView(email: string, onLogout: () => void): HTMLElement {
         }
       }, 'Cerrar sesión')
     ),
-    h('p', { class: 'foot' }, 'Mi3D · versión web 0.2.0')
+    h('p', { class: 'foot' }, `Mi3D · versión web ${__APP_VERSION__}`)
   );
 }
 

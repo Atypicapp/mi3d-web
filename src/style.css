@@ -40,7 +40,7 @@ h3 { margin: 16px 0 8px; font-size: 15px; color: var(--muted); font-weight: 600;
 .page {
   max-width: 640px;
   margin: 0 auto;
-  padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 96px);
+  padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + var(--bar-h) + var(--bar-gap) + 28px);
 }
 
 .page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 12px; }
@@ -106,17 +106,38 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .tier strong { font-size: 22px; }
 .tier small { color: var(--muted); }
 
+/* Barra de pestañas flotante (cápsula de cristal, como en TimiCal).
+   Móvil y iPad: abajo. Ordenador (ratón): arriba. */
+:root { --bar-h: 62px; --bar-gap: 12px; --glass: rgba(250, 250, 252, 0.74); --glass-border: rgba(30, 33, 45, 0.10); --glass-shine: rgba(255, 255, 255, 0.75); --glass-shadow: 0 10px 30px rgba(30, 33, 45, 0.14), 0 2px 8px rgba(30, 33, 45, 0.06); --accent-soft: rgba(232, 89, 12, 0.12); }
+@media (prefers-color-scheme: dark) { :root { --glass: rgba(34, 42, 49, 0.72); --glass-border: rgba(255, 255, 255, 0.10); --glass-shine: rgba(255, 255, 255, 0.10); --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3); --accent-soft: rgba(255, 138, 61, 0.18); } }
+
 .tabbar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  display: flex; justify-content: space-around;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-  border-top: 1px solid var(--line);
-  padding: 6px 4px calc(env(safe-area-inset-bottom) + 6px);
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 20;
+  bottom: calc(env(safe-area-inset-bottom) + var(--bar-gap));
+  width: min(calc(100% - 28px), 480px); height: var(--bar-h); padding: 5px;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
+  border-radius: 999px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+  border: 0.5px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-shadow);
 }
-.tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--muted); text-decoration: none; padding: 4px 0; }
-.tab-icon { font-size: 22px; line-height: 1; }
-.tab.active { color: var(--accent); font-weight: 600; }
+.tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border-radius: 999px; font-size: 10.5px; font-weight: 600; letter-spacing: .1px;
+  color: var(--muted); text-decoration: none; transition: background-color .2s, color .2s;
+}
+.tab .tab-icon { display: flex; }
+.tab .ico { width: 24px; height: 24px; }
+.tab.active { color: var(--accent); background: var(--accent-soft); }
+.tab:active { transform: scale(.96); }
+
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .tabbar { bottom: auto; top: 14px; width: min(560px, calc(100% - 28px)); height: 48px; }
+  .tab { flex-direction: row; gap: 8px; font-size: 14px; }
+  .tab .ico { width: 20px; height: 20px; }
+  .page { padding-top: 84px; padding-bottom: 40px; max-width: 760px; }
+}
 
 .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
 .sheet {
