@@ -5,6 +5,7 @@ import { supabase } from './supabase';
 import { h, lock } from './ui';
 import { dashboardView } from './views/dashboard';
 import { docView } from './views/docs';
+import { expensesView, summaryView } from './views/finance';
 import { clientsView, filamentsView, printersView, suppliesView } from './views/inventory';
 import { jobEditorView, jobsView } from './views/jobs';
 import { loginView } from './views/login';
@@ -59,6 +60,8 @@ function view(tab: string, sub: string, third: string): HTMLElement {
       return h('div', {}, segmented('filamentos'), filamentsView());
     case 'mas':
       if (sub === 'clientes') return clientsView();
+      if (sub === 'gastos') return expensesView();
+      if (sub === 'resumen') return summaryView();
       if (sub === 'impresoras') return printersView();
       if (sub === 'ajustes') return settingsView();
       if (sub === 'importar') return importView();

@@ -72,7 +72,7 @@ export function setPath(obj: any, path: string, value: unknown): void {
 export interface Field {
   key: string;
   label: string;
-  type?: 'text' | 'number' | 'color' | 'select' | 'textarea' | 'checkbox' | 'tags';
+  type?: 'text' | 'number' | 'color' | 'select' | 'textarea' | 'checkbox' | 'tags' | 'date';
   choices?: Opt[];
   suffix?: string;
   hint?: string;
@@ -105,6 +105,8 @@ export function openForm<T extends Record<string, any>>(opts: {
       input = h('input', { type: 'checkbox', checked: Boolean(cur) });
     } else if (f.type === 'tags') {
       input = h('input', { type: 'text', value: Array.isArray(cur) ? cur.join(', ') : '' });
+    } else if (f.type === 'date') {
+      input = h('input', { type: 'date', value: typeof cur === 'string' ? cur.slice(0, 10) : '' });
     } else if (f.type === 'number') {
       input = h('input', { type: 'text', inputmode: 'decimal', value: cur === undefined || cur === null ? '' : String(cur) });
     } else {
@@ -136,6 +138,10 @@ export function openForm<T extends Record<string, any>>(opts: {
       let v: unknown;
       if (f.type === 'number') v = toNum((el as HTMLInputElement).value);
       else if (f.type === 'checkbox') v = (el as HTMLInputElement).checked;
+      else if (f.type === 'date') {
+        const d = (el as HTMLInputElement).value;
+        v = d ? new Date(`${d}T12:00:00Z`).toISOString().replace(/\.\d{3}Z$/, 'Z') : null;
+      }
       else if (f.type === 'tags')
         v = (el as HTMLInputElement).value
           .split(',')

@@ -228,3 +228,13 @@ img.empty { visibility: hidden; }
   .doc { box-shadow: none; border-radius: 0; padding: 0; }
   @page { size: A4; margin: 15mm; }
 }
+
+.period-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.row.static { cursor: default; }
+.bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; height: 140px; align-items: end; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 10px 8px; }
+.bar-col { display: flex; flex-direction: column; height: 100%; align-items: center; gap: 4px; }
+.bar-pair { flex: 1; width: 100%; display: flex; align-items: flex-end; gap: 2px; }
+.bar-pair i { flex: 1; border-radius: 3px 3px 0 0; min-height: 2px; }
+.b-sales { background: var(--accent); }
+.b-cost { background: var(--muted); opacity: .55; }
+.bar-col small { font-size: 10px; color: var(--muted); }
