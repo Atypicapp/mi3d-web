@@ -1,7 +1,8 @@
 import { catalogue, settings } from '../data';
 import { compute, productCost } from '../engine';
 import { clientName, clientOf, label, nowIso, uuid } from '../models';
-import { saveOrder, setStatus } from '../orderops';
+import { applyInvOps, changeStatus, saveOrder, type InvOps } from '../orderops';
+import { estimatedPrintDate } from '../queue';
 import {
   DISCOUNT_KINDS,
   DOC_TITLES,
@@ -131,6 +132,7 @@ export function orderEditorView(id: string): HTMLElement {
   const products = list('product').map((d) => productOf(d.data));
   const clients = list('client').map((d) => clientOf(d.data)).filter((c) => !c.archived || c.id === o.clientID);
 
+  const ops: InvOps = {};
   const result = h('div', { class: 'card' });
   const paintResult = () => {
     const t = totals(o);
@@ -143,6 +145,10 @@ export function orderEditorView(id: string): HTMLElement {
     if (t.paid) rows.push(line('Pagado', t.paid));
     rows.push(line('Pendiente', t.pending));
     if (o.depositPercent > 0) rows.push(h('div', { class: 'line' }, h('span', {}, `Señal ${num(o.depositPercent, 0)} %`), h('span', { class: t.depositPaid ? 'ok' : 'warn' }, `${eur(t.depositAmount)} · ${t.depositPaid ? 'cobrada' : 'pendiente'}`)));
+    if (o.status === 'quote' && o.items.length) {
+      const est = estimatedPrintDate(o);
+      if (est) rows.push(h('div', { class: 'line' }, h('span', {}, 'Podría estar impreso el'), h('span', {}, fmtDate(est.toISOString()))));
+    }
     rows.push(h('div', { class: 'line' }, h('span', {}, 'Beneficio estimado (interno)'), h('span', {}, `${eur(t.profit)}`)));
     result.replaceChildren(...rows);
   };
@@ -328,16 +334,17 @@ export function orderEditorView(id: string): HTMLElement {
   // -- Acciones ------------------------------------------------------------------------------
   const persist = async (goBack = true) => {
     await saveOrder(o);
+    await applyInvOps(o, ops);
     if (goBack) location.hash = '#/pedidos';
   };
   const actions: HTMLElement[] = [h('button', { class: 'btn primary', type: 'button', onclick: () => void persist() }, 'Guardar')];
   const next = NEXT_STATUS[o.status];
   const statusButtons: HTMLElement[] = [];
   if (next) {
-    statusButtons.push(h('button', { class: 'btn block', type: 'button', onclick: async () => { setStatus(o, next.to); await persist(); } }, next.label));
+    statusButtons.push(h('button', { class: 'btn block', type: 'button', onclick: async () => { changeStatus(o, next.to, ops); await persist(); } }, next.label));
   }
   if (stored && o.status !== 'cancelled' && o.status !== 'delivered') {
-    statusButtons.push(h('button', { class: 'btn block danger', type: 'button', onclick: async () => { if (confirm('¿Cancelar este pedido?')) { setStatus(o, 'cancelled'); await persist(); } } }, 'Cancelar pedido'));
+    statusButtons.push(h('button', { class: 'btn block danger', type: 'button', onclick: async () => { if (confirm('¿Cancelar este pedido?')) { changeStatus(o, 'cancelled', ops); await persist(); } } }, 'Cancelar pedido'));
   }
 
   const docLinks: HTMLElement[] = [];
@@ -367,7 +374,7 @@ export function orderEditorView(id: string): HTMLElement {
       { class: 'card form' },
       text('Título', () => o.title, (v) => (o.title = v)),
       select('Cliente', clientOptions, () => o.clientID ?? '', (v) => (o.clientID = v || null)),
-      select('Estado', ORDER_STATUSES, () => o.status, (v) => setStatus(o, v)),
+      select('Estado', ORDER_STATUSES, () => o.status, (v) => changeStatus(o, v, ops)),
       h('div', { class: 'two' }, select('Prioridad', PRIORITIES, () => o.priority, (v) => (o.priority = v)), text('Carpeta', () => o.folder, (v) => (o.folder = v))),
       h('div', { class: 'two' }, dateField('Fecha del presupuesto', () => o.quoteDate, (v) => (o.quoteDate = v ?? nowIso())), dateField('Entrega prevista', () => o.dueDate, (v) => (o.dueDate = v))),
       numf('Validez del presupuesto', 'días', () => o.validityDays, (n) => (o.validityDays = Math.round(n)))

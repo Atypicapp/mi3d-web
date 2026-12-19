@@ -19,6 +19,7 @@ export function moreView(email: string, onLogout: () => void): HTMLElement {
     {},
     h('header', { class: 'page-head' }, h('h1', {}, 'Más')),
     h('div', { class: 'list' },
+      link('#/mas/cola', '🖨️', 'Cola de impresión', 'Qué imprimir y cuándo termina'),
       link('#/mas/resumen', '📊', 'Resumen y estadísticas', 'Ventas, beneficio, IVA y CSV'),
       link('#/mas/gastos', '💶', 'Gastos', 'Fijos y puntuales'),
       link('#/mas/clientes', '👥', 'Clientes', 'Contactos y seguimiento'),

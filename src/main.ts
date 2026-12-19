@@ -12,6 +12,7 @@ import { loginView } from './views/login';
 import { importView, moreView, settingsView } from './views/more';
 import { orderEditorView, ordersView } from './views/orders';
 import { productEditorView, productsView } from './views/products';
+import { queueView } from './views/queue';
 
 const app = document.getElementById('app')!;
 
@@ -60,6 +61,7 @@ function view(tab: string, sub: string, third: string): HTMLElement {
       return h('div', {}, segmented('filamentos'), filamentsView());
     case 'mas':
       if (sub === 'clientes') return clientsView();
+      if (sub === 'cola') return queueView();
       if (sub === 'gastos') return expensesView();
       if (sub === 'resumen') return summaryView();
       if (sub === 'impresoras') return printersView();
