@@ -1,0 +1,408 @@
+import { catalogue, settings } from '../data';
+import { compute, productCost } from '../engine';
+import { clientName, clientOf, label, nowIso, uuid } from '../models';
+import { saveOrder, setStatus } from '../orderops';
+import {
+  DISCOUNT_KINDS,
+  DOC_TITLES,
+  NEXT_STATUS,
+  ORDER_STATUSES,
+  PAYMENT_KINDS,
+  PAYMENT_METHODS,
+  PRIORITIES,
+  documentNumber,
+  fmtDate,
+  isOpenStatus,
+  itemTotal,
+  newItem,
+  newOrder,
+  orderOf,
+  productName,
+  productOf,
+  totals,
+  unitPriceFor,
+  volumeGroupOf,
+  allParts,
+  type DocKind,
+  type Order,
+  type OrderCharge,
+  type OrderItem,
+  type Payment
+} from '../sales';
+import { isLoaded, list, remove } from '../store';
+import { eur, h, norm, num, toNum } from '../ui';
+
+const statusLabel = (s: string) => label(ORDER_STATUSES, s);
+
+// ---------------------------------------------------------------------------------------------
+// Lista
+// ---------------------------------------------------------------------------------------------
+
+export function ordersView(): HTMLElement {
+  const s = settings();
+  const clients = list('client').map((d) => clientOf(d.data));
+  const all = list('order').map((d) => orderOf(d.data as Partial<Order>, s));
+  const state = { q: '', filter: 'open' };
+  const body = h('div', { class: 'list' });
+  const chips = h('div', { class: 'chips' });
+
+  const filters = [{ value: 'open', label: 'Abiertos' }, ...ORDER_STATUSES, { value: 'all', label: 'Todos' }];
+
+  const paint = () => {
+    chips.replaceChildren(
+      ...filters.map((f) =>
+        h('button', { class: state.filter === f.value ? 'chip active' : 'chip', type: 'button', onclick: () => { state.filter = f.value; paint(); } }, f.label)
+      )
+    );
+    const q = norm(state.q);
+    let items = all.filter((o) => (state.filter === 'all' ? true : state.filter === 'open' ? isOpenStatus(o.status) : o.status === state.filter));
+    const cname = (o: Order): string => { const c = clients.find((x) => x.id === o.clientID); return c ? clientName(c) : ''; };
+    if (q) items = items.filter((o) => norm(`${o.title} ${cname(o)} ${documentNumber('quote', o, s)} ${o.folder}`).includes(q));
+    const rank = (o: Order) => PRIORITIES.find((p) => p.value === o.priority)?.rank ?? 2;
+    items.sort((a, b) => {
+      if (isOpenStatus(a.status) && isOpenStatus(b.status)) {
+        if (rank(a) !== rank(b)) return rank(a) - rank(b);
+        if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+        if (a.dueDate) return -1;
+        if (b.dueDate) return 1;
+      }
+      return b.number - a.number;
+    });
+    body.replaceChildren();
+    if (!items.length) {
+      body.append(h('p', { class: 'empty' }, all.length ? 'No hay pedidos con ese filtro.' : 'Aún no hay pedidos. Pulsa «Nuevo» para crear el primero.'));
+      return;
+    }
+    for (const o of items) {
+      const t = totals(o);
+      const urgent = o.priority === 'urgent' || o.priority === 'high';
+      body.append(
+        h(
+          'a',
+          { class: 'row', href: `#/pedidos/${o.id}` },
+          h(
+            'span',
+            { class: 'row-main' },
+            h('strong', {}, `${documentNumber('quote', o, s)} · ${o.title || cname(o)}`),
+            h('small', {}, [cname(o), statusLabel(o.status), o.dueDate ? `entrega ${fmtDate(o.dueDate)}` : '', urgent ? label(PRIORITIES, o.priority) : ''].filter(Boolean).join(' · '))
+          ),
+          h('span', { class: 'row-side' }, h('strong', {}, eur(t.total)), t.pending > 0.004 && o.status !== 'cancelled' ? h('small', { class: 'warn' }, `Pendiente ${eur(t.pending)}`) : t.fullyPaid ? h('small', { class: 'ok' }, 'Pagado') : null)
+        )
+      );
+    }
+  };
+
+  const search = h('input', {
+    type: 'search',
+    class: 'search',
+    placeholder: 'Buscar…',
+    oninput: (e: Event) => {
+      state.q = (e.target as HTMLInputElement).value;
+      paint();
+    }
+  });
+  paint();
+  return h(
+    'section',
+    {},
+    h('header', { class: 'page-head' }, h('h1', {}, 'Pedidos'), h('a', { class: 'btn primary', href: '#/pedidos/nuevo' }, 'Nuevo')),
+    h('div', { class: 'toolbar' }, search),
+    chips,
+    body
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Editor
+// ---------------------------------------------------------------------------------------------
+
+const dateToIso = (v: string): string | null => (v ? new Date(`${v}T12:00:00Z`).toISOString().replace(/\.\d{3}Z$/, 'Z') : null);
+const isoToDate = (iso?: string | null): string => (iso ? iso.slice(0, 10) : '');
+
+export function orderEditorView(id: string): HTMLElement {
+  if (!isLoaded()) return h('section', {}, h('p', { class: 'empty' }, 'Cargando…'));
+  const cat = catalogue();
+  const s = cat.settings;
+  const stored = id === 'nuevo' ? undefined : list('order').find((d) => d.id === id);
+  if (id !== 'nuevo' && !stored) {
+    return h('section', {}, h('p', { class: 'empty' }, 'No encuentro ese pedido.'), h('a', { class: 'btn', href: '#/pedidos' }, 'Volver'));
+  }
+  const o: Order = stored ? structuredClone(orderOf(stored.data as Partial<Order>, s)) : newOrder(s);
+  const products = list('product').map((d) => productOf(d.data));
+  const clients = list('client').map((d) => clientOf(d.data)).filter((c) => !c.archived || c.id === o.clientID);
+
+  const result = h('div', { class: 'card' });
+  const paintResult = () => {
+    const t = totals(o);
+    const line = (text: string, value: number, cls = 'line') => h('div', { class: cls }, h('span', {}, text), h(cls === 'line total' ? 'strong' : 'span', {}, eur(value)));
+    const rows: HTMLElement[] = [line('Subtotal', t.subtotal)];
+    if (t.discount) rows.push(line('Descuento', -t.discount));
+    for (const c of o.charges) rows.push(line(c.name || 'Cargo', c.amount));
+    if (o.applyVAT) rows.push(line(`IVA (${num(o.vatPercent, 0)} %)`, t.vat));
+    rows.push(line('Total', t.total, 'line total'));
+    if (t.paid) rows.push(line('Pagado', t.paid));
+    rows.push(line('Pendiente', t.pending));
+    if (o.depositPercent > 0) rows.push(h('div', { class: 'line' }, h('span', {}, `Señal ${num(o.depositPercent, 0)} %`), h('span', { class: t.depositPaid ? 'ok' : 'warn' }, `${eur(t.depositAmount)} · ${t.depositPaid ? 'cobrada' : 'pendiente'}`)));
+    rows.push(h('div', { class: 'line' }, h('span', {}, 'Beneficio estimado (interno)'), h('span', {}, `${eur(t.profit)}`)));
+    result.replaceChildren(...rows);
+  };
+
+  // -- Campos básicos ------------------------------------------------------------------------
+  const text = (t: string, get: () => string, set: (v: string) => void, type = 'text'): HTMLElement =>
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, t), h('input', { type, value: get(), oninput: (e: Event) => set((e.target as HTMLInputElement).value) }));
+  const numf = (t: string, suffix: string, get: () => number, set: (n: number) => void, after?: () => void): HTMLElement =>
+    h(
+      'label',
+      { class: 'field' },
+      h('span', { class: 'field-label' }, `${t} (${suffix})`),
+      h('input', {
+        type: 'text',
+        inputmode: 'decimal',
+        value: String(get()),
+        oninput: (e: Event) => {
+          set(toNum((e.target as HTMLInputElement).value));
+          paintResult();
+          after?.();
+        }
+      })
+    );
+  const select = (t: string, opts: { value: string; label: string }[], get: () => string, set: (v: string) => void, after?: () => void): HTMLElement => {
+    const el = h(
+      'select',
+      { onchange: (e: Event) => { set((e.target as HTMLSelectElement).value); paintResult(); after?.(); } },
+      ...opts.map((x) => h('option', { value: x.value }, x.label))
+    );
+    el.value = get();
+    return h('label', { class: 'field' }, h('span', { class: 'field-label' }, t), el);
+  };
+  const check = (t: string, get: () => boolean, set: (v: boolean) => void): HTMLElement =>
+    h('label', { class: 'field check' }, h('input', { type: 'checkbox', checked: get(), onchange: (e: Event) => { set((e.target as HTMLInputElement).checked); paintResult(); } }), h('span', {}, t));
+  const dateField = (t: string, get: () => string | null | undefined, set: (v: string | null) => void): HTMLElement =>
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, t), h('input', { type: 'date', value: isoToDate(get()), oninput: (e: Event) => set(dateToIso((e.target as HTMLInputElement).value)) }));
+
+  // -- Líneas --------------------------------------------------------------------------------
+  const vatDivisor = () => 1 + (o.applyVAT ? o.vatPercent : s.vatPercent) / 100;
+
+  /** Precio por tramos: las cantidades de productos del mismo grupo se suman. */
+  const reprice = () => {
+    const groupQty = new Map<string, number>();
+    const keyOf = (i: OrderItem) => {
+      const p = products.find((x) => x.id === i.productID);
+      return p ? volumeGroupOf(p) || p.id : '';
+    };
+    for (const i of o.items) if (i.kind === 'product' && i.productID) groupQty.set(keyOf(i), (groupQty.get(keyOf(i)) ?? 0) + i.quantity);
+    for (const i of o.items) {
+      if (i.kind !== 'product' || !i.productID) continue;
+      const p = products.find((x) => x.id === i.productID);
+      if (p) i.unitPrice = Math.round((unitPriceFor(p, groupQty.get(keyOf(i)) ?? i.quantity) / vatDivisor()) * 10000) / 10000;
+    }
+  };
+
+  const itemsBox = h('div', { class: 'stack' });
+  const paintItems = () => {
+    itemsBox.replaceChildren();
+    o.items.forEach((it, i) => {
+      itemsBox.append(
+        h(
+          'div',
+          { class: 'subcard' },
+          h(
+            'div',
+            { class: 'subcard-head' },
+            h('strong', {}, it.title || `Línea ${i + 1}`),
+            h('span', { class: 'muted' }, eur(itemTotal(it))),
+            h('button', { class: 'btn small danger', type: 'button', onclick: () => { o.items.splice(i, 1); reprice(); paintItems(); paintResult(); } }, 'Quitar')
+          ),
+          text('Concepto', () => it.title, (v) => (it.title = v)),
+          text('Detalles', () => it.details, (v) => (it.details = v)),
+          h(
+            'div',
+            { class: 'two' },
+            numf('Cantidad', 'uds', () => it.quantity, (n) => (it.quantity = n), () => { reprice(); paintItems(); }),
+            numf('Precio ud', '€ sin IVA', () => it.unitPrice, (n) => (it.unitPrice = n))
+          ),
+          h(
+            'div',
+            { class: 'two' },
+            numf('Descuento', '%', () => it.discountPercent, (n) => (it.discountPercent = n)),
+            numf('Coste ud (interno)', '€', () => it.unitCost, (n) => (it.unitCost = n))
+          ),
+          check('Sale del stock (ya está hecho)', () => it.fromStock, (v) => (it.fromStock = v))
+        )
+      );
+    });
+    const options = [{ value: '', label: 'Añadir desde…' }]
+      .concat(products.filter((p) => !p.archived).sort((a, b) => productName(a).localeCompare(productName(b), 'es')).map((p) => ({ value: `p:${p.id}`, label: `📦 ${productName(p)}${p.variant ? ' · ' + p.variant : ''}` })))
+      .concat(cat.jobs.sort((a, b) => a.name.localeCompare(b.name, 'es')).map((j) => ({ value: `j:${j.id}`, label: `🧮 ${j.name || 'Cálculo'}` })));
+    const picker = h('select', {}, ...options.map((x) => h('option', { value: x.value }, x.label)));
+    picker.addEventListener('change', () => {
+      const v = picker.value;
+      if (!v) return;
+      const [kind, ref] = [v[0], v.slice(2)];
+      if (kind === 'p') {
+        const p = products.find((x) => x.id === ref)!;
+        const it = newItem('product');
+        it.productID = p.id;
+        it.title = [productName(p), p.variant].filter(Boolean).join(' · ');
+        it.unitCost = productCost(allParts(p), cat);
+        it.fromStock = p.stock > 0;
+        o.items.push(it);
+        reprice();
+      } else {
+        const j = cat.jobs.find((x) => x.id === ref)!;
+        const b = compute(j, cat);
+        const it = newItem('job');
+        it.jobID = j.id;
+        it.title = j.name;
+        it.unitPrice = Math.round(b.netPerPiece * 10000) / 10000;
+        it.unitCost = Math.round(b.costPerPiece * 10000) / 10000;
+        o.items.push(it);
+      }
+      paintItems();
+      paintResult();
+    });
+    itemsBox.append(
+      h('label', { class: 'field' }, picker),
+      h('button', { class: 'btn block', type: 'button', onclick: () => { o.items.push(newItem('custom')); paintItems(); } }, 'Añadir línea libre')
+    );
+  };
+
+  // -- Cargos y pagos ------------------------------------------------------------------------
+  const chargesBox = h('div', { class: 'stack' });
+  const paintCharges = () => {
+    chargesBox.replaceChildren();
+    o.charges.forEach((c: OrderCharge, i: number) =>
+      chargesBox.append(
+        h(
+          'div',
+          { class: 'subcard' },
+          text('Concepto (envío, urgencia…)', () => c.name, (v) => (c.name = v)),
+          numf('Importe', '€', () => c.amount, (n) => (c.amount = n)),
+          check('Lleva IVA', () => c.taxable, (v) => (c.taxable = v)),
+          h('button', { class: 'btn small danger', type: 'button', onclick: () => { o.charges.splice(i, 1); paintCharges(); paintResult(); } }, 'Quitar')
+        )
+      )
+    );
+    chargesBox.append(h('button', { class: 'btn block', type: 'button', onclick: () => { o.charges.push({ id: uuid(), name: '', amount: 0, taxable: true }); paintCharges(); } }, 'Añadir cargo'));
+  };
+
+  const paymentsBox = h('div', { class: 'stack' });
+  const paintPayments = () => {
+    paymentsBox.replaceChildren();
+    o.payments.forEach((p: Payment, i: number) =>
+      paymentsBox.append(
+        h(
+          'div',
+          { class: 'subcard' },
+          h('div', { class: 'two' }, dateField('Fecha', () => p.date, (v) => (p.date = v ?? nowIso())), numf('Importe', '€', () => p.amount, (n) => (p.amount = n))),
+          h('div', { class: 'two' }, select('Método', PAYMENT_METHODS, () => p.method, (v) => (p.method = v)), select('Tipo', PAYMENT_KINDS, () => p.kind, (v) => (p.kind = v))),
+          text('Nota', () => p.note, (v) => (p.note = v)),
+          h('button', { class: 'btn small danger', type: 'button', onclick: () => { o.payments.splice(i, 1); paintPayments(); paintResult(); } }, 'Quitar')
+        )
+      )
+    );
+    paymentsBox.append(
+      h(
+        'button',
+        {
+          class: 'btn block',
+          type: 'button',
+          onclick: () => {
+            const t = totals(o);
+            const amount = o.payments.length === 0 && o.depositPercent > 0 ? t.depositAmount : Math.round(t.pending * 100) / 100;
+            o.payments.push({ id: uuid(), date: nowIso(), amount, method: 'bizum', kind: o.payments.length === 0 && o.depositPercent > 0 ? 'deposit' : 'final', note: '' });
+            paintPayments();
+            paintResult();
+          }
+        },
+        'Registrar pago'
+      )
+    );
+  };
+
+  paintItems();
+  paintCharges();
+  paintPayments();
+  paintResult();
+
+  // -- Acciones ------------------------------------------------------------------------------
+  const persist = async (goBack = true) => {
+    await saveOrder(o);
+    if (goBack) location.hash = '#/pedidos';
+  };
+  const actions: HTMLElement[] = [h('button', { class: 'btn primary', type: 'button', onclick: () => void persist() }, 'Guardar')];
+  const next = NEXT_STATUS[o.status];
+  const statusButtons: HTMLElement[] = [];
+  if (next) {
+    statusButtons.push(h('button', { class: 'btn block', type: 'button', onclick: async () => { setStatus(o, next.to); await persist(); } }, next.label));
+  }
+  if (stored && o.status !== 'cancelled' && o.status !== 'delivered') {
+    statusButtons.push(h('button', { class: 'btn block danger', type: 'button', onclick: async () => { if (confirm('¿Cancelar este pedido?')) { setStatus(o, 'cancelled'); await persist(); } } }, 'Cancelar pedido'));
+  }
+
+  const docLinks: HTMLElement[] = [];
+  if (stored) {
+    for (const k of ['quote', 'deliveryNote', 'proforma'] as DocKind[]) {
+      docLinks.push(h('a', { class: 'btn block', href: `#/pedidos/${o.id}/${k}` }, `${DOC_TITLES[k]} (ver e imprimir)`));
+    }
+    actions.push(
+      h('button', { class: 'btn', type: 'button', onclick: async () => {
+        const copy: Order = { ...structuredClone(o), id: uuid(), number: 0, deliveryNoteNumber: null, proformaNumber: null, status: 'quote', quoteDate: nowIso(), acceptedDate: null, printedDate: null, deliveredDate: null, cancelledDate: null, payments: [], title: `${o.title} (copia)`, createdAt: nowIso() };
+        await saveOrder(copy);
+        location.hash = `#/pedidos/${copy.id}`;
+      } }, 'Duplicar'),
+      h('button', { class: 'btn danger', type: 'button', onclick: async () => { if (confirm('¿Borrar este pedido?')) { await remove(o.id); location.hash = '#/pedidos'; } } }, 'Borrar')
+    );
+  }
+
+  const clientOptions = [{ value: '', label: '— Sin cliente —' }].concat(clients.sort((a, b) => clientName(a).localeCompare(clientName(b), 'es')).map((c) => ({ value: c.id, label: clientName(c) })));
+
+  return h(
+    'section',
+    { 'data-editor': '1' },
+    h('header', { class: 'page-head' }, h('a', { class: 'btn', href: '#/pedidos' }, '‹ Pedidos'), h('div', { class: 'head-actions' }, ...actions)),
+    h('h1', { class: 'solo' }, stored ? `${documentNumber('quote', o, s)}${o.title ? ' · ' + o.title : ''}` : 'Nuevo pedido'),
+    h(
+      'div',
+      { class: 'card form' },
+      text('Título', () => o.title, (v) => (o.title = v)),
+      select('Cliente', clientOptions, () => o.clientID ?? '', (v) => (o.clientID = v || null)),
+      select('Estado', ORDER_STATUSES, () => o.status, (v) => setStatus(o, v)),
+      h('div', { class: 'two' }, select('Prioridad', PRIORITIES, () => o.priority, (v) => (o.priority = v)), text('Carpeta', () => o.folder, (v) => (o.folder = v))),
+      h('div', { class: 'two' }, dateField('Fecha del presupuesto', () => o.quoteDate, (v) => (o.quoteDate = v ?? nowIso())), dateField('Entrega prevista', () => o.dueDate, (v) => (o.dueDate = v))),
+      numf('Validez del presupuesto', 'días', () => o.validityDays, (n) => (o.validityDays = Math.round(n)))
+    ),
+    ...statusButtons,
+    h('h3', {}, 'Líneas'),
+    itemsBox,
+    h('h3', {}, 'Descuento e IVA'),
+    h(
+      'div',
+      { class: 'card form' },
+      select('Descuento', DISCOUNT_KINDS, () => o.discountKind, (v) => (o.discountKind = v)),
+      numf('Valor del descuento', o.discountKind === 'amount' ? '€' : '%', () => o.discountValue, (n) => (o.discountValue = n)),
+      check('Aplicar IVA', () => o.applyVAT, (v) => (o.applyVAT = v)),
+      numf('IVA', '%', () => o.vatPercent, (n) => (o.vatPercent = n)),
+      numf('Señal', '%', () => o.depositPercent, (n) => (o.depositPercent = n))
+    ),
+    h('h3', {}, 'Cargos adicionales'),
+    chargesBox,
+    h('h3', {}, 'Total'),
+    result,
+    h('h3', {}, 'Pagos'),
+    paymentsBox,
+    h('h3', {}, 'Envío'),
+    h('div', { class: 'card form' }, text('Transportista', () => o.carrier, (v) => (o.carrier = v)), text('Nº de seguimiento', () => o.trackingNumber, (v) => (o.trackingNumber = v)), text('Enlace de seguimiento', () => o.trackingURL, (v) => (o.trackingURL = v), 'url')),
+    h('h3', {}, 'Notas'),
+    h(
+      'div',
+      { class: 'card form' },
+      h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Notas para el cliente (salen en los documentos)'), h('textarea', { rows: 3, value: o.notes, oninput: (e: Event) => (o.notes = (e.target as HTMLTextAreaElement).value) })),
+      h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Notas internas'), h('textarea', { rows: 3, value: o.internalNotes, oninput: (e: Event) => (o.internalNotes = (e.target as HTMLTextAreaElement).value) })),
+      check('Mostrar precios en el albarán', () => o.showPricesOnDeliveryNote, (v) => (o.showPricesOnDeliveryNote = v))
+    ),
+    docLinks.length ? h('h3', {}, 'Documentos') : null,
+    ...docLinks,
+    stored ? null : h('p', { class: 'muted' }, 'Guarda el pedido para generar sus documentos.')
+  );
+}

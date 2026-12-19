@@ -89,7 +89,7 @@ h3 { margin: 16px 0 8px; font-size: 15px; color: var(--muted); font-weight: 600;
 
 .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
 .field-label { font-size: 13px; color: var(--muted); }
-input[type='text'], input[type='email'], input[type='password'], select, textarea {
+input[type='text'], input[type='url'], input[type='date'], input[type='email'], input[type='password'], select, textarea {
   font: inherit; color: var(--text); background: var(--bg);
   border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; min-height: 44px;
 }
@@ -168,3 +168,42 @@ small.muted { font-size: 13px; }
 img.empty { visibility: hidden; }
 .btn { white-space: nowrap; }
 .page-head { flex-wrap: wrap; }
+
+.chips { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 2px; }
+.chip { flex: 0 0 auto; font: inherit; font-size: 14px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; text-decoration: none; min-height: 36px; display: inline-flex; align-items: center; cursor: pointer; }
+.chip.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.tabs-doc { margin-bottom: 12px; }
+.solo { margin: 8px 0 16px; }
+
+/* Documentos (presupuesto, albarán, proforma) */
+.doc { background: #fff; color: #111; border-radius: 8px; padding: 24px 20px; font-size: 14px; box-shadow: 0 1px 6px rgba(0,0,0,.15); }
+.doc * { color: inherit; }
+.doc-top { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.doc-brand { display: flex; gap: 12px; align-items: flex-start; }
+.doc-logo { width: 64px; height: 64px; object-fit: contain; }
+.doc-studio, .doc-client, .doc-meta { display: flex; flex-direction: column; gap: 2px; }
+.doc-meta { text-align: right; }
+.doc-meta h2 { margin: 0; font-size: 22px; }
+.doc-client { background: #f3f4f5; border-radius: 6px; padding: 10px 12px; margin-bottom: 16px; }
+.doc-client small { color: #666; text-transform: uppercase; letter-spacing: .04em; font-size: 11px; }
+.doc-title { font-weight: 600; margin: 0 0 8px; }
+.doc-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+.doc-table th { text-align: left; border-bottom: 2px solid #111; padding: 6px 4px; font-size: 12px; text-transform: uppercase; }
+.doc-table td { border-bottom: 1px solid #ddd; padding: 8px 4px; vertical-align: top; }
+.doc-table .r { text-align: right; white-space: nowrap; }
+.doc .small { font-size: 12px; color: #555; }
+.pre { white-space: pre-line; }
+.doc-totals { margin-left: auto; width: min(100%, 280px); margin-bottom: 16px; }
+.doc-line { display: flex; justify-content: space-between; padding: 3px 0; }
+.doc-line.strong { font-weight: 700; font-size: 16px; border-top: 2px solid #111; margin-top: 4px; padding-top: 6px; }
+.doc-block { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; }
+.doc-sign { margin-top: 48px; border-top: 1px solid #111; width: 240px; padding-top: 4px; font-size: 12px; }
+.doc-foot { margin-top: 20px; padding-top: 8px; border-top: 1px solid #ddd; font-size: 12px; color: #555; text-align: center; }
+
+@media print {
+  body { background: #fff !important; }
+  .tabbar, .no-print, .overlay { display: none !important; }
+  .page { padding: 0 !important; max-width: none !important; }
+  .doc { box-shadow: none; border-radius: 0; padding: 0; }
+  @page { size: A4; margin: 15mm; }
+}

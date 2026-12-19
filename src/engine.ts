@@ -64,7 +64,7 @@ export function roundUp(value: number, step: number): number {
 }
 
 /** La pieza con los filamentos elegidos para este producto (igual que resolvedPart en la app). */
-function resolvedPart(job: PrintJob, filamentOverrides: Record<string, string>, cat: Catalogue): PrintJob {
+export function resolvedPart(job: PrintJob, filamentOverrides: Record<string, string>, cat: Catalogue): PrintJob {
   if (!filamentOverrides || Object.keys(filamentOverrides).length === 0) return job;
   const materials = job.materials.map((m) => {
     const fid = filamentOverrides[m.id.toUpperCase()] ?? filamentOverrides[m.id];
@@ -151,6 +151,18 @@ export function compute(job: PrintJob, cat: Catalogue, profitPercent?: number, d
     totalGross: gross * pieces,
     totalProfit: profitPerPiece * pieces
   };
+}
+
+/** Coste de una unidad de producto: suma del coste por pieza de cada parte (con sus filamentos elegidos). */
+export function productCost(parts: { jobID?: string | null; quantity: number; filamentOverrides: Record<string, string> }[], cat: Catalogue): number {
+  let sum = 0;
+  for (const c of parts) {
+    if (!(c.quantity > 0)) continue;
+    const job = c.jobID ? cat.jobs.find((j) => j.id === c.jobID) : undefined;
+    if (!job) continue;
+    sum += compute(resolvedPart(job, c.filamentOverrides, cat), cat).costPerPiece * c.quantity;
+  }
+  return sum;
 }
 
 export { filamentName };

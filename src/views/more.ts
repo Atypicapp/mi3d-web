@@ -19,8 +19,9 @@ export function moreView(email: string, onLogout: () => void): HTMLElement {
     {},
     h('header', { class: 'page-head' }, h('h1', {}, 'Más')),
     h('div', { class: 'list' },
+      link('#/mas/clientes', '👥', 'Clientes', 'Contactos y seguimiento'),
       link('#/mas/impresoras', '🖨️', 'Impresoras', 'Consumo, amortización y cola'),
-      link('#/mas/suministros', '🔩', 'Ferretería y embalaje', 'Imanes, tornillos, cajas…'),
+      link('#/inventario/suministros', '🔩', 'Ferretería y embalaje', 'Imanes, tornillos, cajas…'),
       link('#/mas/ajustes', '⚙️', 'Ajustes del estudio', 'Costes, precios y documentos'),
       link('#/mas/importar', '📥', 'Importar datos de I3D', 'Desde la copia de la app de iPhone')
     ),

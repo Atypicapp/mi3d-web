@@ -73,7 +73,6 @@ export async function start(): Promise<void> {
 
   await pull();
   await flush();
-  await purgeLegacy();
 
   supabase
     .channel('docs-cambios')
@@ -222,20 +221,6 @@ export async function saveMany(
   }
   await idb.setMeta('lastSync', lastSync);
   notify();
-}
-
-/** Una sola vez: elimina las pruebas de la primera versión (con otro formato de datos). */
-async function purgeLegacy(): Promise<void> {
-  if (await idb.getMeta<boolean>('legacyPurged')) return;
-  const legacy = Array.from(docs.values()).filter(
-    (d) => !d.deleted && (d.kind === 'filament' || d.kind === 'printer') && typeof d.data?.id !== 'string'
-  );
-  for (const d of legacy) stage({ ...d, deleted: true, updated_at: new Date().toISOString() });
-  if (legacy.length) {
-    notify();
-    await flush();
-  }
-  await idb.setMeta('legacyPurged', true);
 }
 
 /** Borra la caché local (al cerrar sesión). */
