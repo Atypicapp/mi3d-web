@@ -108,12 +108,12 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 
 /* Barra de pestañas flotante (cápsula de cristal, como en TimiCal).
    Móvil y iPad: abajo. Ordenador (ratón): arriba. */
-:root { --bar-h: 62px; --bar-gap: 12px; --glass: rgba(250, 250, 252, 0.74); --glass-border: rgba(30, 33, 45, 0.10); --glass-shine: rgba(255, 255, 255, 0.75); --glass-shadow: 0 10px 30px rgba(30, 33, 45, 0.14), 0 2px 8px rgba(30, 33, 45, 0.06); --accent-soft: rgba(232, 89, 12, 0.12); }
+:root { --bar-h: 62px; --bar-gap: 6px; --glass: rgba(250, 250, 252, 0.74); --glass-border: rgba(30, 33, 45, 0.10); --glass-shine: rgba(255, 255, 255, 0.75); --glass-shadow: 0 10px 30px rgba(30, 33, 45, 0.14), 0 2px 8px rgba(30, 33, 45, 0.06); --accent-soft: rgba(232, 89, 12, 0.12); }
 @media (prefers-color-scheme: dark) { :root { --glass: rgba(34, 42, 49, 0.72); --glass-border: rgba(255, 255, 255, 0.10); --glass-shine: rgba(255, 255, 255, 0.10); --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3); --accent-soft: rgba(255, 138, 61, 0.18); } }
 
 .tabbar {
   position: fixed; left: 50%; transform: translateX(-50%); z-index: 20;
-  bottom: calc(env(safe-area-inset-bottom) + var(--bar-gap));
+  bottom: calc(max(env(safe-area-inset-bottom) - 8px, 0px) + var(--bar-gap));
   width: min(calc(100% - 28px), 480px); height: var(--bar-h); padding: 5px;
   display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
   border-radius: 999px;
