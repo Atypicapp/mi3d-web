@@ -1,3 +1,4 @@
+import { pickSlicerFile } from './slicer';
 import { catalogue } from '../data';
 import { compute } from '../engine';
 import { imageEl } from '../files';
@@ -79,7 +80,7 @@ export function jobsView(): HTMLElement {
   return h(
     'section',
     {},
-    h('header', { class: 'page-head' }, h('h1', {}, 'Calcular'), h('a', { class: 'btn primary', href: '#/calcular/nuevo' }, 'Nuevo')),
+    h('header', { class: 'page-head' }, h('h1', {}, 'Calcular'), h('div', { class: 'head-actions' }, h('button', { class: 'btn', type: 'button', onclick: pickSlicerFile }, 'Importar 3MF'), h('a', { class: 'btn primary', href: '#/calcular/nuevo' }, 'Nuevo'))),
     h('div', { class: 'toolbar' }, search),
     body
   );

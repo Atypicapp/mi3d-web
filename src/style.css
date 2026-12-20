@@ -238,3 +238,10 @@ img.empty { visibility: hidden; }
 .b-sales { background: var(--accent); }
 .b-cost { background: var(--muted); opacity: .55; }
 .bar-col small { font-size: 10px; color: var(--muted); }
+
+.plate { display: block; cursor: pointer; }
+.plate .thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; }
+.plate input[type='checkbox'] { width: 22px; height: 22px; flex: none; }
+.chip-fil { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; background: var(--bg); border-radius: 999px; padding: 4px 10px; }
+.chip-fil i { display: inline-block; }
+.ok { color: #2f9e44; }
