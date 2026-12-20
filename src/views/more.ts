@@ -22,6 +22,7 @@ export function moreView(email: string, onLogout: () => void): HTMLElement {
       link('#/mas/cola', '🖨️', 'Cola de impresión', 'Qué imprimir y cuándo termina'),
       link('#/mas/resumen', '📊', 'Resumen y estadísticas', 'Ventas, beneficio, IVA y CSV'),
       link('#/mas/catalogos', '📖', 'Catálogos', 'Páginas de pedido para tus clientes'),
+      link('#/mas/ofertas', '🏷️', 'Ofertas', 'Black Friday, rebajas, Navidad…'),
       link('#/mas/web', '🌐', 'Web y publicación', 'Dónde se publican los catálogos'),
       link('#/mas/gastos', '💶', 'Gastos', 'Fijos y puntuales'),
       link('#/mas/clientes', '👥', 'Clientes', 'Contactos y seguimiento'),

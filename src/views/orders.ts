@@ -21,7 +21,6 @@ import {
   productName,
   productOf,
   totals,
-  unitPriceFor,
   volumeGroupOf,
   allParts,
   type DocKind,
@@ -30,6 +29,7 @@ import {
   type OrderItem,
   type Payment
 } from '../sales';
+import { effectiveUnitPrice } from '../promos';
 import { isLoaded, list, remove } from '../store';
 import { eur, h, norm, num, toNum } from '../ui';
 
@@ -200,7 +200,7 @@ export function orderEditorView(id: string): HTMLElement {
     for (const i of o.items) {
       if (i.kind !== 'product' || !i.productID) continue;
       const p = products.find((x) => x.id === i.productID);
-      if (p) i.unitPrice = Math.round((unitPriceFor(p, groupQty.get(keyOf(i)) ?? i.quantity) / vatDivisor()) * 10000) / 10000;
+      if (p) i.unitPrice = Math.round((effectiveUnitPrice(p, groupQty.get(keyOf(i)) ?? i.quantity) / vatDivisor()) * 10000) / 10000;
     }
   };
 

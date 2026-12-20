@@ -251,3 +251,6 @@ img.empty { visibility: hidden; }
 .row-link { display: contents; }
 .row .row-side .btn.small { min-width: 36px; padding: 4px 8px; }
 .card .line .row-side { flex-direction: row; gap: 6px; }
+.promo-prev { border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 4px; }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+input[type='datetime-local'] { font: inherit; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); padding: 8px 10px; width: 100%; }

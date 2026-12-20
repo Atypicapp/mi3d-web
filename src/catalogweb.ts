@@ -4,6 +4,9 @@ import {
 } from './catalogs';
 import { settings } from './data';
 import { fileBlob } from './files';
+import { allPromotions, appliesTo, badgeText, endMs, isFinished, promoName, promoUnitPrice, startMs, styleOf, type Promotion } from './promos';
+import { volumeText } from './catalogs';
+import type { Product } from './sales';
 
 // Generador de la página web de los catálogos: mismo diseño y mismo formato de pedido que la
 // app de iPhone, para que las páginas publicadas desde cualquiera de las dos convivan.
@@ -170,8 +173,13 @@ export async function catalogHTML(c: Catalog, assets: WebAssets, hasSite: boolea
   const groupCount = new Map<string, number>();
   for (const sec of sections) for (const e of sec.entries) if (e.group) groupCount.set(e.group, (groupCount.get(e.group) ?? 0) + 1);
 
+  const prods = productsById();
+  const code = String(s.currencyCode ?? 'EUR');
+  const catProducts = c.productIDs.map((id) => prods.get(id)).filter((p): p is Product => !!p);
+  const promos = c.showPrices ? livePromos().filter((promo) => catProducts.some((p) => appliesTo(promo, p))) : [];
+  body += await promoBanners(promos, assets, 'Ver ofertas');
   const withChips = sections.length > 1 && sections.every((x) => x.title);
-  body += `<nav class="chips" id="chips"${withChips ? '' : ' hidden'}>`;
+  body += `<nav class="chips" id="chips"${withChips || promos.length ? '' : ' hidden'}>`;
   if (withChips) sections.forEach((sec, i) => (body += `<a href="#s${i}">${esc(sec.title)}</a>`));
   body += '</nav>';
 
@@ -182,13 +190,13 @@ export async function catalogHTML(c: Catalog, assets: WebAssets, hasSite: boolea
     for (const e of sec.entries) {
       const ref = e.sku ? ` (Ref. ${e.sku})` : '';
       const tiers = e.tiers.map((t) => `[${t.min},${t.unit}]`).join(',');
-      body += `<article class="card" data-pid="${esc(e.id)}" data-name="${esc(e.name + (e.variant ? ' ' + e.variant : ''))}" data-ref="${esc(ref)}" data-price="${e.priceValue}" data-tiers="[${tiers}]" data-vg="${esc(e.group)}" data-offers="[]">`;
+      body += `<article class="card" data-pid="${esc(e.id)}" data-name="${esc(e.name + (e.variant ? ' ' + e.variant : ''))}" data-ref="${esc(ref)}" data-price="${e.priceValue}" data-tiers="[${tiers}]" data-vg="${esc(e.group)}" data-offers="${esc(prods.get(e.id) && c.showPrices ? offerData(prods.get(e.id)!, promos, code) : '[]')}">`;
       const img = await assets.image(e.imageRef, 640);
-      body += '<div class="frame">' + (img ? `<img src="${esc(img)}" alt="${esc(e.name)}" loading="lazy">` : '<div class="ph"></div>') + '</div>';
+      body += '<div class="frame"><span class="ribbon" hidden></span>' + (img ? `<img src="${esc(img)}" alt="${esc(e.name)}" loading="lazy">` : '<div class="ph"></div>') + '</div>';
       body += `<div class="info"><h3>${esc(e.name)}</h3>`;
       if (e.variant) body += `<p class="var">${esc(e.variant)}</p>`;
       if (e.text) body += `<p class="desc">${esc(e.text)}</p>`;
-      if (e.price) body += `<p class="price"><span class="now">${esc(e.price)}</span></p>`;
+      if (e.price) body += `<p class="price"><s class="was" hidden></s><span class="now"${c.pricesFrom ? ' data-from="1"' : ''}>${esc(e.price)}</span></p><p class="save" hidden></p>`;
       if (e.volumeText) {
         const shared = e.group && (groupCount.get(e.group) ?? 0) > 1;
         body += `<span class="vol"><span class="vt">${esc(e.volumeText)}</span>${shared ? `<br>Se suma con otros modelos «${esc(e.group)}»` : ''}</span>`;
@@ -204,10 +212,8 @@ export async function catalogHTML(c: Catalog, assets: WebAssets, hasSite: boolea
   }
   if (c.footer) body += `<footer class="note">${esc(c.footer)}</footer>`;
   let script = '';
-  if (c.orderForm) {
-    body += orderBar();
-    script = scriptTag(catalogTitle(c));
-  }
+  if (c.orderForm) body += orderBar();
+  if (c.orderForm || promos.length) script = scriptTag(catalogTitle(c));
   return page(catalogTitle(c) + (s.studioName ? ` · ${s.studioName}` : ''), accentOf(), body, script);
 }
 
@@ -221,11 +227,15 @@ export async function siteHTML(catalogs: Catalog[], assets: WebAssets): Promise<
   if (s.webIntro) body += `<p class="sub">${esc(String(s.webIntro))}</p>`;
   body += contactButtons();
   body += '</header>';
+  const prodsAll = productsById();
+  const siteIds = new Set(catalogs.flatMap((c) => c.productIDs));
+  const sitePromos = livePromos().filter((promo) => [...prodsAll.values()].some((p) => siteIds.has(p.id) && !p.archived && appliesTo(promo, p)));
+  body += await promoBanners(sitePromos, assets, 'Ver catálogos');
   if (!catalogs.length) {
     body += '<p class="empty">Muy pronto, nuevos catálogos.</p>';
   } else {
     body += '<h2 class="section">Catálogos</h2><div class="cats">';
-    const prods = productsById();
+    const prods = prodsAll;
     for (const c of catalogs) {
       let ref: string | null | undefined = c.coverImage;
       if (!ref) for (const id of c.productIDs) {
@@ -237,7 +247,9 @@ export async function siteHTML(catalogs: Catalog[], assets: WebAssets): Promise<
         }
       }
       const img = await assets.image(ref, 720, 0.7);
-      body += `<a class="cat card" href="${esc(c.webSlug)}/"><div class="frame">${img ? `<img src="${esc(img)}" alt="">` : '<div class="ph"></div>'}</div>`;
+      const ids = new Set(c.productIDs);
+      const windows = sitePromos.filter((promo) => [...prodsAll.values()].some((p) => ids.has(p.id) && appliesTo(promo, p))).map((promo) => [startMs(promo), endMs(promo)]);
+      body += `<a class="cat card" href="${esc(c.webSlug)}/" data-promo="${esc(JSON.stringify(windows))}"><div class="frame"><span class="ribbon" hidden>Ofertas</span>${img ? `<img src="${esc(img)}" alt="">` : '<div class="ph"></div>'}</div>`;
       body += `<div class="info"><h3>${esc(catalogTitle(c))}</h3>`;
       if (c.subtitle) body += `<p class="var">${esc(c.subtitle)}</p>`;
       body += `<p class="go">${c.productIDs.length} productos · Ver catálogo →</p></div></a>`;
@@ -245,12 +257,52 @@ export async function siteHTML(catalogs: Catalog[], assets: WebAssets): Promise<
     body += '</div>';
   }
   let script = '';
-  if (catalogs.some((c) => c.orderForm)) {
-    body += orderBar();
-    script = scriptTag('');
-  }
+  if (catalogs.some((c) => c.orderForm)) body += orderBar();
+  if (catalogs.some((c) => c.orderForm) || sitePromos.length) script = scriptTag('');
   return page(String(s.studioName || 'Catálogos'), accentOf(), body, script);
 }
+
+
+// -- Ofertas -----------------------------------------------------------------------------------------
+
+/** Ofertas de un producto para la página (la página elige la que está en fechas). */
+function offerData(p: Product, promos: Promotion[], code: string): string {
+  const out: Record<string, unknown>[] = [];
+  for (const promo of promos) {
+    const price = promoUnitPrice(promo, p, 1);
+    if (price === null) continue;
+    const tiers = p.volumePrices.filter((t) => t.price > 0).sort((a, b) => a.minQuantity - b.minQuantity);
+    const offerTiers: number[][] = [];
+    const offered: Product = { ...p, volumePrices: [] };
+    for (const t of tiers) {
+      const unit = t.isPack ? t.price / Math.max(t.minQuantity, 1) : t.price;
+      const u = promoUnitPrice(promo, p, t.minQuantity) ?? unit;
+      offerTiers.push([t.minQuantity, u]);
+      offered.volumePrices.push({ id: t.id, minQuantity: t.minQuantity, price: t.isPack ? u * t.minQuantity : u, isPack: t.isPack });
+    }
+    out.push({ s: startMs(promo), e: endMs(promo), p: price, t: offerTiers, b: badgeText(promo), n: promoName(promo), v: volumeText(offered, code), bg: promo.bgHex, fg: promo.fgHex, f: promo.offersFirst });
+  }
+  return out.length ? JSON.stringify(out) : '[]';
+}
+
+/** Banners de las ofertas (ocultos: la página muestra «Muy pronto» o la oferta según la fecha). */
+async function promoBanners(promos: Promotion[], assets: WebAssets, cta: string): Promise<string> {
+  let x = '';
+  for (const promo of [...promos].sort((a, b) => startMs(a) - startMs(b))) {
+    const teaser = startMs(promo) - Math.max(0, promo.teaserDays) * 86400000;
+    x += `<section class="promo" hidden data-s="${startMs(promo)}" data-e="${endMs(promo)}" data-t="${teaser}" data-cd="${promo.showCountdown ? 1 : 0}" style="--pbg:${esc(promo.bgHex)};--pfg:${esc(promo.fgHex)};--pacc:${esc(promo.accentHex)}">`;
+    const src = promo.image ? await assets.image(promo.image, 1600, 0.78) : null;
+    x += src ? `<img class="promo-img" src="${esc(src)}" alt="">` : `<span class="promo-e" aria-hidden="true">${styleOf(promo.style).emoji}</span>`;
+    x += `<div class="promo-in"><p class="promo-k">${esc(promoName(promo))}<span class="promo-soon">Muy pronto</span></p>`;
+    x += `<p class="promo-b">${esc(badgeText(promo))}</p>`;
+    if (promo.headline) x += `<p class="promo-h">${esc(promo.headline)}</p>`;
+    x += `<p class="promo-c"></p><button type="button" class="promo-go">${esc(cta)}</button>`;
+    x += `<p class="promo-d">${esc(promo.details)}</p></div></section>`;
+  }
+  return x;
+}
+
+const livePromos = (): Promotion[] => allPromotions().filter((p) => p.enabled && !isFinished(p));
 
 // -- Diseño ---------------------------------------------------------------------------------------
 
@@ -336,7 +388,37 @@ a.cat .go{color:var(--a);font-weight:700;font-size:.88rem;margin:6px 0 0}
 #panel[hidden]{display:none}
 #notes{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:16px;margin:0 0 10px;resize:vertical}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 150px);background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:999px;font-weight:600;font-size:.88rem;z-index:40}
-.toast[hidden]{display:none}`;
+.toast[hidden]{display:none}
+.promo{position:relative;border-radius:22px;overflow:hidden;margin:0 0 18px;background:var(--pbg);color:var(--pfg);box-shadow:var(--shadow);min-height:180px;display:flex;align-items:center}
+.promo[hidden]{display:none}
+.promo-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.promo-img+.promo-in{background:linear-gradient(90deg,color-mix(in srgb,var(--pbg) 92%,transparent) 35%,color-mix(in srgb,var(--pbg) 20%,transparent))}
+.promo-e{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:120px;opacity:.2;line-height:1;pointer-events:none}
+.promo-in{position:relative;padding:22px 22px 20px;width:100%}
+.promo-k{margin:0;color:var(--pacc);font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:.78rem}
+.promo-soon{display:none;margin-left:8px;background:var(--pacc);color:var(--pbg);padding:2px 7px;border-radius:6px;letter-spacing:.06em}
+.promo.soon .promo-soon{display:inline-block}
+.promo-b{margin:4px 0 0;font-size:clamp(2.6rem,13vw,3.8rem);font-weight:900;line-height:.95;letter-spacing:-.03em}
+.promo-h{margin:8px 0 0;font-weight:650;opacity:.92;max-width:30ch;line-height:1.3}
+.promo-c{display:inline-block;margin:14px 8px 0 0;padding:7px 12px;border-radius:999px;background:color-mix(in srgb,var(--pfg) 15%,transparent);font-weight:750;font-size:.86rem;font-variant-numeric:tabular-nums}
+.promo-c:empty{display:none}
+.promo-go{display:inline-block;margin:14px 0 0;padding:9px 18px;border:0;border-radius:999px;background:var(--pacc);color:var(--pbg);font:inherit;font-weight:800;font-size:.92rem;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.promo.soon .promo-go{display:none}
+.promo-d{margin:12px 0 0;font-size:.72rem;opacity:.75}
+.promo-d:empty{display:none}
+.frame{position:relative}
+.ribbon{position:absolute;left:8px;top:8px;z-index:1;background:#E5484D;color:#fff;font-weight:900;font-size:.8rem;padding:4px 9px;border-radius:9px;box-shadow:0 4px 12px rgba(0,0,0,.25);letter-spacing:.01em}
+.ribbon[hidden]{display:none}
+.was{color:var(--muted);font-weight:500;font-size:.82em;margin-right:6px}
+.was[hidden]{display:none}
+.card.deal .now{color:#E5484D}
+@media (prefers-color-scheme:dark){.card.deal .now{color:#FF6B6F}}
+.save{margin:2px 0 0;font-size:.76rem;font-weight:750;color:#1F9D55}
+@media (prefers-color-scheme:dark){.save,#saved{color:#3DD68C}}
+.save[hidden]{display:none}
+.chips a.chip-deal{background:#E5484D;color:#fff;border-color:#E5484D}
+body.only-deals .chips a.chip-deal{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #E5484D}
+body.only-deals article.card:not(.deal),body.only-deals .nodeals{display:none}`;
 }
 
 // Pedido: se guarda en el navegador del cliente (claves y formato del mensaje idénticos a los de la app de iPhone).
@@ -359,8 +441,52 @@ function qtyBy(fn,k,skip){var q=0;Object.keys(cart).forEach(function(x){var e=ca
 function unitFor(price,tiers,q){var u=price||0;(tiers||[]).forEach(function(t){if(q>=t[0])u=t[1];});return u;}
 function unit(e){return unitFor(e.price,e.tiers,qtyBy(gkey,gkey(e)));}
 function entries(){return Object.keys(cart).map(function(k){var e=cart[k];if(e)e.k=k;return e;}).filter(function(e){return e&&e.n>0;});}
-function readCard(a){var t=[];try{t=JSON.parse(a.dataset.tiers||'[]');}catch(x){}var base=+a.dataset.price||0;
-  return {name:a.dataset.name,ref:a.dataset.ref,price:base,base:base,tiers:t,vg:a.dataset.vg||'',promo:''};}
+function readCard(a){var t=[];try{t=JSON.parse(a.dataset.tiers||'[]');}catch(x){}var base=+a.dataset.price||0,o=a._offer;
+  return {name:a.dataset.name,ref:a.dataset.ref,price:o?o.p:base,base:base,tiers:o?o.t:t,vg:a.dataset.vg||'',promo:o?o.n:''};}
+/* ---------- Ofertas (la página decide según la fecha) ---------- */
+var NOW=Date.now();
+function liveOffer(a){var list=[],best=null;try{list=JSON.parse(a.dataset.offers||'[]');}catch(x){}
+  list.forEach(function(o){if(NOW>=o.s&&(!o.e||NOW<o.e)&&(!best||o.p<best.p))best=o;});return best;}
+function countdown(ms){var m=Math.max(0,Math.ceil(ms/60000)),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;
+  return d>0?d+' d '+h+' h':(h>0?h+' h '+mi+' min':mi+' min');}
+var deals=0,first=false;
+items.forEach(function(a){
+  var o=liveOffer(a);a._offer=o;if(!o)return;
+  deals++;if(o.f)first=true;a.classList.add('deal');
+  var r=a.querySelector('.ribbon');if(r){r.textContent=o.b;r.style.background=o.bg;r.style.color=o.fg;r.hidden=false;}
+  var base=+a.dataset.price||0,w=a.querySelector('.was'),n=a.querySelector('.now'),sv=a.querySelector('.save'),vt=a.querySelector('.vt');
+  if(w&&base>0){w.textContent=fmt(base);w.hidden=false;}
+  if(n)n.textContent=(n.dataset.from?'Desde ':'')+fmt(o.p);
+  if(sv&&base>o.p){sv.textContent='Ahorras '+fmt(base-o.p);sv.hidden=false;}
+  if(vt&&o.v)vt.textContent=o.v;
+});
+if(first)each('.grid,.list',function(g){[].slice.call(g.children).filter(function(c){return c.classList.contains('deal');}).reverse().forEach(function(c){g.insertBefore(c,g.firstChild);});});
+each('h2.section',function(h){var g=h.nextElementSibling;if(g&&!g.querySelector('.deal')){h.classList.add('nodeals');g.classList.add('nodeals');}});
+function onlyDeals(on){document.body.classList.toggle('only-deals',on);var c=document.querySelector('.chip-deal');if(c)c.setAttribute('aria-pressed',on);}
+var chips=$('chips');
+if(chips&&deals>0){
+  var chip=document.createElement('a');chip.href='#';chip.className='chip-deal';chip.textContent='🔥 Ofertas ('+deals+')';chip.setAttribute('role','button');
+  chip.onclick=function(ev){ev.preventDefault();onlyDeals(!document.body.classList.contains('only-deals'));};
+  chips.insertBefore(chip,chips.firstChild);chips.hidden=false;
+}
+function paintPromos(){
+  NOW=Date.now();
+  each('.promo',function(b){
+    var s=+b.dataset.s,e=+b.dataset.e||0,t=+b.dataset.t||s,state=NOW<s?(NOW>=t?'soon':''):(e&&NOW>=e?'':'live');
+    if(b.dataset.state&&b.dataset.state!==state&&b.dataset.state!=='')location.reload();
+    b.dataset.state=state;b.hidden=!state;b.classList.toggle('soon',state==='soon');
+    var c=b.querySelector('.promo-c');
+    if(c)c.textContent=!state||b.dataset.cd!=='1'||(state==='live'&&!e)?'':(state==='soon'?'⏳ Empieza en '+countdown(s-NOW):'⏳ Termina en '+countdown(e-NOW));
+  });
+}
+paintPromos();setInterval(paintPromos,30000);
+each('.promo-go',function(btn){btn.onclick=function(){
+  var d=document.querySelector('article.deal');
+  if(d){onlyDeals(true);d.scrollIntoView({behavior:'smooth',block:'center'});}
+  else{var cats=document.querySelector('.cats');if(cats)cats.scrollIntoView({behavior:'smooth'});}
+};});
+each('a.cat[data-promo]',function(a){var w=[];try{w=JSON.parse(a.dataset.promo||'[]');}catch(x){}
+  if(w.some(function(x){return NOW>=x[0]&&(!x[1]||NOW<x[1]);})){var r=a.querySelector('.ribbon');if(r)r.hidden=false;}});
 function text(){
   var es=entries(),groups={},order=[],total=0,units=0,saved=0;
   es.forEach(function(e){units+=e.n;total+=e.n*unit(e);var g=e.cat||'';if(!groups[g]){groups[g]=[];order.push(g);}

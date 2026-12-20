@@ -1,4 +1,5 @@
 import { catalogEditorView, catalogsView } from './views/catalogs';
+import { promoEditorView, promosView } from './views/promos';
 import { webSettingsView } from './views/web';
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
@@ -67,6 +68,7 @@ function view(tab: string, sub: string, third: string): HTMLElement {
       if (sub === 'gastos') return expensesView();
       if (sub === 'resumen') return summaryView();
       if (sub === 'impresoras') return printersView();
+      if (sub === 'ofertas') return third ? promoEditorView(third) : promosView();
       if (sub === 'catalogos') return third ? catalogEditorView(third) : catalogsView();
       if (sub === 'web') return webSettingsView();
       if (sub === 'ajustes') return settingsView();
