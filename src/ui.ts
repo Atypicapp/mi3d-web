@@ -127,6 +127,7 @@ export function openForm<T extends Record<string, any>>(opts: {
   });
 
   const close = () => {
+    document.removeEventListener('keydown', onKey);
     overlay.remove();
     lock.busy = false;
   };
@@ -175,11 +176,16 @@ export function openForm<T extends Record<string, any>>(opts: {
     );
   }
 
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') close();
+  };
   const overlay = h(
     'div',
-    { class: 'overlay', onclick: (e: Event) => e.target === overlay && close() },
+    { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title, onclick: (e: Event) => e.target === overlay && close() },
     h('div', { class: 'sheet' }, h('h2', {}, opts.title), ...rows, ...(opts.extra ?? []), h('div', { class: 'sheet-actions' }, ...buttons))
   );
   lock.busy = true;
+  document.addEventListener('keydown', onKey);
   document.body.append(overlay);
+  overlay.querySelector<HTMLElement>('input:not([type=checkbox]):not([type=color]), textarea, select')?.focus();
 }

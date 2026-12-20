@@ -3,7 +3,10 @@ import { promoEditorView, promosView } from './views/promos';
 import { webSettingsView } from './views/web';
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
-import { onChange, start } from './store';
+import { icon } from './icons';
+import { MORE_GROUPS } from './nav';
+import { getSyncState, isLoaded, onChange, pendingCount, start } from './store';
+import { toast } from './toast';
 import { supabase } from './supabase';
 import { h, lock } from './ui';
 import { dashboardView } from './views/dashboard';
@@ -19,16 +22,26 @@ import { queueView } from './views/queue';
 
 const app = document.getElementById('app')!;
 
-const svg = (inner: string): string =>
-  `<svg class="ico" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${inner}</svg>`;
-
 const tabs = [
-  { id: 'inicio', label: 'Inicio', icon: svg('<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5a1 1 0 0 0 1 1H10v-5.5h4v5.5h3.5a1 1 0 0 0 1-1V10"/>') },
-  { id: 'pedidos', label: 'Pedidos', icon: svg('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8h5M9.5 12h5"/>') },
-  { id: 'calcular', label: 'Calcular', icon: svg('<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 7h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/>') },
-  { id: 'inventario', label: 'Inventario', icon: svg('<path d="m3.5 7.5 8.5-4.5 8.5 4.5v9L12 21l-8.5-4.5z"/><path d="m3.5 7.5 8.5 4.5 8.5-4.5M12 12v9"/>') },
-  { id: 'mas', label: 'Más', icon: svg('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>') }
+  { id: 'inicio', label: 'Inicio' },
+  { id: 'pedidos', label: 'Pedidos' },
+  { id: 'calcular', label: 'Calcular' },
+  { id: 'inventario', label: 'Inventario' },
+  { id: 'mas', label: 'Más' }
 ];
+
+/** Tipo de dispositivo según ancho y puntero (no solo el ancho): móvil ≤767, tablet 768–1180, escritorio ≥1181. */
+function setDevice(): void {
+  const w = window.innerWidth;
+  const touch = window.matchMedia('(hover: none), (pointer: coarse)').matches;
+  const root = document.documentElement;
+  root.dataset.layout = w <= 767 ? 'mobile' : w <= 1180 ? 'tablet' : 'desktop';
+  root.dataset.input = touch ? 'touch' : 'mouse';
+  root.dataset.orientation = window.innerHeight >= w ? 'portrait' : 'landscape';
+}
+setDevice();
+window.addEventListener('resize', setDevice);
+window.addEventListener('orientationchange', setDevice);
 
 let email = '';
 let signedIn = false;
@@ -104,18 +117,58 @@ function render(force = false) {
   }
   lastKey = key;
 
+  const here = location.hash || '#/inicio';
+  const tabLink = (t: { id: string; label: string }, n: number) => {
+    const icn = h('span', { class: 'tab-icon' });
+    icn.innerHTML = icon(t.id, 24);
+    return h('a', { href: `#/${t.id}`, class: t.id === tab ? 'tab active' : 'tab', title: `${t.label} (Alt+${n})`, ...(t.id === tab ? { 'aria-current': 'page' } : {}) }, icn, h('span', {}, t.label));
+  };
   const nav = h(
     'nav',
-    { class: 'tabbar' },
-    ...tabs.map((t) => {
-      const icon = h('span', { class: 'tab-icon' });
-      icon.innerHTML = t.icon;
-      return h('a', { href: `#/${t.id}`, class: t.id === tab ? 'tab active' : 'tab' }, icon, h('span', {}, t.label));
-    })
+    { class: 'tabbar', 'aria-label': 'Navegación principal' },
+    h('div', { class: 'nav-brand' }, h('img', { src: './icons/icon-192.png', alt: '', width: 36, height: 36 }), h('strong', {}, 'Mi3D')),
+    h('div', { class: 'nav-main' }, ...tabs.map((t, i) => tabLink(t, i + 1))),
+    h('div', { class: 'nav-more' },
+      ...MORE_GROUPS.flatMap((g) => {
+        const links = g.links.filter((l) => l.side !== false);
+        return [
+          h('p', { class: 'nav-group' }, g.title),
+          ...links.map((l) => {
+            const icn = h('span', { class: 'tab-icon' });
+            icn.innerHTML = icon(l.icon, 18);
+            return h('a', { href: l.href, class: here.startsWith(l.href) ? 'nav-link active' : 'nav-link' }, icn, h('span', {}, l.title));
+          })
+        ];
+      })
+    )
   );
   const scroll = navigated ? 0 : window.scrollY;
-  app.replaceChildren(h('main', { class: 'page' }, view(tab, sub, third)), nav);
+  const loading = !isLoaded() && !(tab === 'mas' && !sub);
+  app.replaceChildren(h('div', { class: 'shell' }, h('main', { class: 'page', id: 'main' }, loading ? loadingView() : view(tab, sub, third))), nav, syncPill());
   window.scrollTo(0, scroll);
+  updateSync(false);
+}
+
+/** Esqueleto mientras se cargan los datos locales. */
+function loadingView(): HTMLElement {
+  return h('section', { class: 'skeleton', 'aria-busy': 'true', 'aria-label': 'Cargando' }, h('div', { class: 'sk sk-title' }), h('div', { class: 'sk sk-card' }), h('div', { class: 'sk sk-card' }), h('div', { class: 'sk sk-card' }));
+}
+
+// Estado de sincronización: visible siempre en el menú lateral; en móvil y tablet solo cuando hay algo que contar.
+let lastPending = 0;
+function syncPill(): HTMLElement {
+  return h('div', { class: 'sync', role: 'status', 'aria-live': 'polite' }, h('i', {}), h('span', {}));
+}
+function updateSync(announce = true): void {
+  const pill = document.querySelector('.sync');
+  if (!pill) return;
+  const state = getSyncState();
+  const pending = pendingCount();
+  const text = state === 'sin conexión' ? `Sin conexión${pending ? ` · ${pending} sin enviar` : ''}` : state === 'sincronizando' || pending > 0 ? `Sincronizando${pending ? ` (${pending})` : ''}…` : 'Sincronizado';
+  pill.setAttribute('data-state', state === 'sin conexión' ? 'offline' : state === 'sincronizando' || pending > 0 ? 'busy' : 'ok');
+  pill.querySelector('span')!.textContent = text;
+  if (announce && lastPending > 0 && pending === 0 && state === 'ok') toast('Cambios guardados y sincronizados ✓');
+  lastPending = pending;
 }
 
 async function boot() {
@@ -127,7 +180,31 @@ async function boot() {
 }
 
 window.addEventListener('hashchange', () => render());
-onChange(() => render());
+onChange(() => {
+  updateSync();
+  render();
+});
+window.addEventListener('online', () => updateSync());
+window.addEventListener('offline', () => updateSync());
+
+// Errores inesperados: aviso visible en lugar de fallar en silencio.
+window.addEventListener('unhandledrejection', (e) => toast(`Algo ha fallado: ${(e.reason as Error)?.message ?? 'error desconocido'}`, 'error'));
+
+// Teclado: Alt+1…5 cambia de sección y «/» salta al buscador.
+document.addEventListener('keydown', (e) => {
+  const el = e.target as HTMLElement;
+  const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName) || el.isContentEditable;
+  if (e.altKey && /^[1-5]$/.test(e.key) && !e.metaKey && !e.ctrlKey) {
+    e.preventDefault();
+    location.hash = `#/${tabs[Number(e.key) - 1].id}`;
+  } else if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) {
+    const search = document.querySelector<HTMLInputElement>('.search');
+    if (search) {
+      e.preventDefault();
+      search.focus();
+    }
+  }
+});
 supabase.auth.onAuthStateChange((event) => {
   if (event === 'SIGNED_OUT') {
     signedIn = false;

@@ -3,6 +3,8 @@ import { SECTIONS, parseBackup, runImport, type BackupInfo } from '../importer';
 import { PROFIT_MODES, ROUNDINGS, SETTINGS_ID, label } from '../models';
 import { clearLocal, getSyncState, pendingCount, pull, save } from '../store';
 import { supabase } from '../supabase';
+import { iconEl } from '../icons';
+import { MORE_GROUPS, type NavLink } from '../nav';
 import { h, lock, openForm, type Field } from '../ui';
 
 // ---------------------------------------------------------------------------------------------
@@ -11,26 +13,14 @@ import { h, lock, openForm, type Field } from '../ui';
 
 export function moreView(email: string, onLogout: () => void): HTMLElement {
   const pending = pendingCount();
-  const link = (href: string, icon: string, title: string, sub: string) =>
-    h('a', { class: 'row', href }, h('span', { class: 'swatch printer' }, icon), h('span', { class: 'row-main' }, h('strong', {}, title), h('small', {}, sub)), h('span', { class: 'row-side' }, '›'));
+  const link = (l: NavLink) =>
+    h('a', { class: 'row', href: l.href }, h('span', { class: 'swatch printer' }, iconEl(l.icon, 20)), h('span', { class: 'row-main' }, h('strong', {}, l.title), h('small', {}, l.sub)), h('span', { class: 'row-side' }, '›'));
 
   return h(
     'section',
     {},
     h('header', { class: 'page-head' }, h('h1', {}, 'Más')),
-    h('div', { class: 'list' },
-      link('#/mas/cola', '🖨️', 'Cola de impresión', 'Qué imprimir y cuándo termina'),
-      link('#/mas/resumen', '📊', 'Resumen y estadísticas', 'Ventas, beneficio, IVA y CSV'),
-      link('#/mas/catalogos', '📖', 'Catálogos', 'Páginas de pedido para tus clientes'),
-      link('#/mas/ofertas', '🏷️', 'Ofertas', 'Black Friday, rebajas, Navidad…'),
-      link('#/mas/web', '🌐', 'Web y publicación', 'Dónde se publican los catálogos'),
-      link('#/mas/gastos', '💶', 'Gastos', 'Fijos y puntuales'),
-      link('#/mas/clientes', '👥', 'Clientes', 'Contactos y seguimiento'),
-      link('#/mas/impresoras', '🖨️', 'Impresoras', 'Consumo, amortización y cola'),
-      link('#/inventario/suministros', '🔩', 'Ferretería y embalaje', 'Imanes, tornillos, cajas…'),
-      link('#/mas/ajustes', '⚙️', 'Ajustes del estudio', 'Costes, precios y documentos'),
-      link('#/mas/importar', '📥', 'Importar datos de I3D', 'Desde la copia de la app de iPhone')
-    ),
+    ...MORE_GROUPS.flatMap((g) => [h('h3', {}, g.title), h('div', { class: 'list' }, ...g.links.map(link))]),
     h('h3', {}, 'Cuenta'),
     h('div', { class: 'card' },
       h('div', { class: 'line' }, h('span', {}, 'Sesión'), h('span', {}, email)),

@@ -1,0 +1,43 @@
+// Estructura de navegación compartida: menú lateral (escritorio) y pantalla «Más».
+export interface NavLink {
+  href: string;
+  icon: string;
+  title: string;
+  sub: string;
+  /** Si es false, no aparece en el menú lateral (ya está en otra parte). */
+  side?: boolean;
+}
+
+export const MORE_GROUPS: { title: string; links: NavLink[] }[] = [
+  {
+    title: 'Producción',
+    links: [
+      { href: '#/mas/cola', icon: 'cola', title: 'Cola de impresión', sub: 'Qué imprimir y cuándo termina' },
+      { href: '#/mas/impresoras', icon: 'impresoras', title: 'Impresoras', sub: 'Consumo, amortización y cola' },
+      { href: '#/inventario/suministros', icon: 'suministros', title: 'Ferretería y embalaje', sub: 'Imanes, tornillos, cajas…', side: false }
+    ]
+  },
+  {
+    title: 'Ventas y web',
+    links: [
+      { href: '#/mas/catalogos', icon: 'catalogos', title: 'Catálogos', sub: 'Páginas de pedido para tus clientes' },
+      { href: '#/mas/ofertas', icon: 'ofertas', title: 'Ofertas', sub: 'Black Friday, rebajas, Navidad…' },
+      { href: '#/mas/web', icon: 'web', title: 'Web y publicación', sub: 'Dónde se publican los catálogos' },
+      { href: '#/mas/clientes', icon: 'clientes', title: 'Clientes', sub: 'Contactos y seguimiento' }
+    ]
+  },
+  {
+    title: 'Finanzas',
+    links: [
+      { href: '#/mas/resumen', icon: 'resumen', title: 'Resumen y estadísticas', sub: 'Ventas, beneficio, IVA y CSV' },
+      { href: '#/mas/gastos', icon: 'gastos', title: 'Gastos', sub: 'Fijos y puntuales' }
+    ]
+  },
+  {
+    title: 'Estudio',
+    links: [
+      { href: '#/mas/ajustes', icon: 'ajustes', title: 'Ajustes del estudio', sub: 'Costes, precios y documentos' },
+      { href: '#/mas/importar', icon: 'importar', title: 'Importar datos de I3D', sub: 'Desde la copia de la app de iPhone' }
+    ]
+  }
+];
