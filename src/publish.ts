@@ -92,14 +92,22 @@ async function exists(path: string, c: WebConfig): Promise<boolean> {
   return r.status === 200;
 }
 
-/** Sube (o reemplaza) un archivo del repositorio. */
+/** Sube (o reemplaza) un archivo del repositorio. Si GitHub responde 409 (otro cambio simultáneo), reintenta. */
 export async function upload(content: string | Uint8Array, path: string, message: string, c: WebConfig = webConfig()): Promise<void> {
   const api = `/repos/${c.owner}/${c.repo}/contents/${encodePath(path)}`;
-  let sha: string | undefined;
-  const g = await gh(api, 'GET', c.token);
-  if (g.status === 200) sha = ((await g.json()) as { sha?: string }).sha;
-  else if (g.status === 401 || g.status === 403) throw new PublishError('La llave de GitHub no es válida o no tiene permiso de escritura en ese repositorio.');
-  await check(await gh(api, 'PUT', c.token, { message, content: b64(bytesOf(content)), ...(sha ? { sha } : {}) }));
+  const body64 = b64(bytesOf(content));
+  for (let attempt = 0; ; attempt++) {
+    let sha: string | undefined;
+    const g = await gh(api, 'GET', c.token);
+    if (g.status === 200) sha = ((await g.json()) as { sha?: string }).sha;
+    else if (g.status === 401 || g.status === 403) throw new PublishError('La llave de GitHub no es válida o no tiene permiso de escritura en ese repositorio.');
+    const r = await gh(api, 'PUT', c.token, { message, content: body64, ...(sha ? { sha } : {}) });
+    if (r.status === 409 && attempt < 6) {
+      await new Promise((ok) => setTimeout(ok, 700 * (attempt + 1)));
+      continue;
+    }
+    return check(r);
+  }
 }
 
 /** Crea un archivo solo si aún no existe (fotos con nombre por contenido, «.nojekyll»…). */
@@ -137,7 +145,7 @@ async function uploadAssets(assets: WebAssets, c: WebConfig, onProgress: Progres
       onProgress(`Subiendo fotos… ${++done} de ${paths.length}`);
     }
   };
-  await Promise.all([worker(), worker(), worker(), worker()]);
+  await worker(); // de una en una: GitHub rechaza (409) varios cambios a la vez en el mismo repositorio
 }
 
 const visibleCatalogs = (list: Catalog[]): Catalog[] =>
