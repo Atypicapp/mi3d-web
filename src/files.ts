@@ -57,3 +57,18 @@ export function imageEl(ref: string | null | undefined, className = ''): HTMLIma
   });
   return img;
 }
+
+/** Contenido de una imagen guardada (referencia a Storage o base64 antiguo). */
+export async function fileBlob(ref: string | null | undefined): Promise<Blob | null> {
+  if (!ref) return null;
+  if (!ref.startsWith(FILE_PREFIX)) return toBlob(ref, mimeOf(ref).mime);
+  const { data, error } = await supabase.storage.from(BUCKET).download(ref.slice(FILE_PREFIX.length));
+  return error || !data ? null : data;
+}
+
+/** Sube una imagen ya preparada (Blob) a Storage y devuelve su referencia «@file:». */
+export async function uploadBlob(path: string, blob: Blob): Promise<string> {
+  const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: true });
+  if (error) throw error;
+  return FILE_PREFIX + path;
+}

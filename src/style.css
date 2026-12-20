@@ -245,3 +245,9 @@ img.empty { visibility: hidden; }
 .chip-fil { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; background: var(--bg); border-radius: 999px; padding: 4px 10px; }
 .chip-fil i { display: inline-block; }
 .ok { color: #2f9e44; }
+
+/* Catálogos */
+.cover-prev { width: 100%; max-height: 180px; object-fit: cover; border-radius: 12px; display: block; margin-bottom: 8px; }
+.row-link { display: contents; }
+.row .row-side .btn.small { min-width: 36px; padding: 4px 8px; }
+.card .line .row-side { flex-direction: row; gap: 6px; }
