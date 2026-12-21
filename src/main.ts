@@ -20,6 +20,7 @@ import { orderEditorView, ordersView } from './views/orders';
 import { productEditorView, productsView } from './views/products';
 import { customEditorView } from './views/custom';
 import { catalogPdfView } from './views/catalogpdf';
+import { quickOrderView } from './views/quickorder';
 import { queueView } from './views/queue';
 
 const app = document.getElementById('app')!;
@@ -68,6 +69,7 @@ const segmented = (active: string): HTMLElement =>
 function view(tab: string, sub: string, third: string): HTMLElement {
   switch (tab) {
     case 'pedidos':
+      if (sub === 'mensaje') return quickOrderView();
       if (sub && third) return docView(sub, third);
       return sub ? orderEditorView(sub) : ordersView();
     case 'calcular':

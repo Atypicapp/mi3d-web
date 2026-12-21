@@ -107,7 +107,7 @@ export function ordersView(): HTMLElement {
   return h(
     'section',
     {},
-    h('header', { class: 'page-head' }, h('h1', {}, 'Pedidos'), h('a', { class: 'btn primary', href: '#/pedidos/nuevo' }, 'Nuevo')),
+    h('header', { class: 'page-head' }, h('h1', {}, 'Pedidos'), h('div', { class: 'head-actions' }, h('a', { class: 'btn', href: '#/pedidos/mensaje' }, 'Desde mensaje'), h('a', { class: 'btn primary', href: '#/pedidos/nuevo' }, 'Nuevo'))),
     h('div', { class: 'toolbar' }, search),
     chips,
     body
