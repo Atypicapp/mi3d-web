@@ -7,7 +7,7 @@ import { h, lock } from '../ui';
 // Más › Web y publicación: dónde se publican los catálogos (el mismo repositorio que usa la app de iPhone).
 export function webSettingsView(): HTMLElement {
   const s = settings() as unknown as Record<string, any>;
-  const draft = { webOwner: String(s.webOwner ?? ''), webRepo: String(s.webRepo ?? ''), webDomain: String(s.webDomain ?? ''), webIntro: String(s.webIntro ?? '') };
+  const draft = { webOwner: String(s.webOwner ?? ''), webRepo: String(s.webRepo ?? ''), webDomain: String(s.webDomain ?? ''), webIntro: String(s.webIntro ?? ''), generatorURL: String(s.generatorURL ?? '') };
   const msg = h('p', { class: 'muted' });
   const tokenInput = h('input', { type: 'password', placeholder: getToken() ? '•••••••• (guardada; escribe otra para cambiarla)' : 'Pega aquí la llave de GitHub', autocomplete: 'off' });
 
@@ -79,6 +79,7 @@ export function webSettingsView(): HTMLElement {
       field('Repositorio', 'webRepo', 'Por ejemplo: manonoestudio.github.io'),
       field('Dominio propio (opcional)', 'webDomain', 'Déjalo vacío para usar la dirección de GitHub.'),
       field('Texto de la portada', 'webIntro', undefined, true),
+      field('Dirección del generador OpenSCAD', 'generatorURL', 'Por ejemplo: manono-generador.pages.dev. Se usa en el botón «Generar archivos» de los pedidos.'),
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Llave de GitHub (token)'), tokenInput,
         h('small', { class: 'muted' }, 'Se guarda solo en tu base de datos privada de Supabase. No se pone nunca en el código de la web.'))),
     h('div', { class: 'card' },

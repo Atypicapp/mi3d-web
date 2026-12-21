@@ -32,6 +32,7 @@ import {
 import { effectiveUnitPrice } from '../promos';
 import { isLoaded, list, remove } from '../store';
 import { eur, h, norm, num, toNum } from '../ui';
+import { codesIn, generatorBase, generatorUrl, projectOf } from '../generator';
 
 const statusLabel = (s: string) => label(ORDER_STATUSES, s);
 
@@ -364,6 +365,28 @@ export function orderEditorView(id: string): HTMLElement {
 
   const clientOptions = [{ value: '', label: '— Sin cliente —' }].concat(clients.sort((a, b) => clientName(a).localeCompare(clientName(b), 'es')).map((c) => ({ value: c.id, label: clientName(c) })));
 
+  const filesBox = h('div', { class: 'card' });
+  const paintFiles = () => {
+    const text = [...o.items.map((i) => i.details), o.notes, o.internalNotes].join('\n');
+    const codes = codesIn(text);
+    const base = generatorBase();
+    if (!codes.length) {
+      filesBox.replaceChildren(h('p', { class: 'muted' }, 'Este pedido no trae códigos de personalización. Los pedidos de la web con productos personalizables los incluyen en cada línea.'));
+      return;
+    }
+    const projects = [...new Set(codes.map(projectOf))];
+    filesBox.replaceChildren(
+      h('p', {}, `${codes.length} código(s) · proyecto${projects.length > 1 ? 's' : ''}: ${projects.join(', ')}`),
+      base
+        ? h('a', { class: 'btn primary block', href: generatorUrl(base, codes), target: '_blank', rel: 'noopener' }, 'Generar archivos')
+        : h('p', { class: 'muted' }, 'Pon la dirección del generador en Más › Web y publicación para abrirlo desde aquí.'),
+      h('button', { class: 'btn block', type: 'button', onclick: async () => {
+        try { await navigator.clipboard.writeText(codes.join('\n')); alert('Códigos copiados.'); } catch { prompt('Copia los códigos:', codes.join('\n')); }
+      } }, 'Copiar los códigos')
+    );
+  };
+  paintFiles();
+
   return h(
     'section',
     { 'data-editor': '1' },
@@ -400,11 +423,13 @@ export function orderEditorView(id: string): HTMLElement {
     paymentsBox,
     h('h3', {}, 'Envío'),
     h('div', { class: 'card form' }, text('Transportista', () => o.carrier, (v) => (o.carrier = v)), text('Nº de seguimiento', () => o.trackingNumber, (v) => (o.trackingNumber = v)), text('Enlace de seguimiento', () => o.trackingURL, (v) => (o.trackingURL = v), 'url')),
+    h('h3', {}, 'Archivos para imprimir'),
+    filesBox,
     h('h3', {}, 'Notas'),
     h(
       'div',
       { class: 'card form' },
-      h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Notas para el cliente (salen en los documentos)'), h('textarea', { rows: 3, value: o.notes, oninput: (e: Event) => (o.notes = (e.target as HTMLTextAreaElement).value) })),
+      h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Notas para el cliente (salen en los documentos)'), h('textarea', { rows: 3, value: o.notes, oninput: (e: Event) => { o.notes = (e.target as HTMLTextAreaElement).value; paintFiles(); } })),
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Notas internas'), h('textarea', { rows: 3, value: o.internalNotes, oninput: (e: Event) => (o.internalNotes = (e.target as HTMLTextAreaElement).value) })),
       check('Mostrar precios en el albarán', () => o.showPricesOnDeliveryNote, (v) => (o.showPricesOnDeliveryNote = v))
     ),
