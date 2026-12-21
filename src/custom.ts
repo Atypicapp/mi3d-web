@@ -1,0 +1,295 @@
+import { catalogue } from './data';
+import { filamentName, type Filament } from './models';
+import { list } from './store';
+import { fileBlob } from './files';
+import { normalizeHex } from './slicer';
+import type { Product } from './sales';
+import type { WebAssets } from './catalogweb';
+
+// Personalización de productos (puerto de Customization.swift). Los datos viven dentro del
+// producto (`product.customization`) con los mismos nombres que en la app de iPhone.
+
+export interface ColorSlot {
+  id: string;
+  materialKey: string;
+  name: string;
+  mode: 'fixed' | 'choice';
+  fixedFilamentID?: string | null;
+  filamentIDs: string[];
+  paletteIDs: string[];
+  defaultFilamentID?: string | null;
+  previewHex: string;
+  image?: string | null;
+  scadVar: string;
+}
+export interface ColorCombo { id: string; name: string; colors: Record<string, string> }
+export interface CustomText { id: string; label: string; placeholder: string; kind: 'text' | 'number'; maxLength: number; required: boolean; scadVar: string }
+export interface OptionChoice { id: string; name: string; value: string; image?: string | null; colors: Record<string, string>; zone: number[] }
+export interface CustomOption { id: string; label: string; scadVar: string; choices: OptionChoice[]; defaultChoiceID?: string | null }
+export interface ProductCustomization {
+  enabled: boolean;
+  slots: ColorSlot[];
+  combos: ColorCombo[];
+  comboMode: 'free' | 'combosOnly' | 'both';
+  texts: CustomText[];
+  livePreview: boolean;
+  previewImage?: string | null;
+  askNotes: boolean;
+  options: CustomOption[];
+  scadProject: string;
+  scadFixed: string;
+  overlayTextVar: string;
+  overlayFontVar: string;
+  overlaySlot: number;
+}
+
+export const emptyCustomization = (): ProductCustomization => ({
+  enabled: false, slots: [], combos: [], comboMode: 'free', texts: [], livePreview: true, previewImage: null,
+  askNotes: true, options: [], scadProject: '', scadFixed: '', overlayTextVar: '', overlayFontVar: '', overlaySlot: -1
+});
+
+const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
+const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+const trim = (s: string): string => s.trim();
+
+/** Lee `product.customization` tolerando campos que falten (igual que el decodificador de Swift). */
+export function customizationOf(p: Product): ProductCustomization {
+  const r = ((p as Record<string, unknown>).customization ?? {}) as Record<string, any>;
+  const d = emptyCustomization();
+  return {
+    enabled: r.enabled === true,
+    slots: arr<any>(r.slots).map((s) => ({
+      id: str(s.id), materialKey: str(s.materialKey), name: str(s.name), mode: s.mode === 'choice' ? 'choice' : 'fixed',
+      fixedFilamentID: s.fixedFilamentID ?? null, filamentIDs: arr<string>(s.filamentIDs), paletteIDs: arr<string>(s.paletteIDs),
+      defaultFilamentID: s.defaultFilamentID ?? null, previewHex: str(s.previewHex), image: s.image ?? null, scadVar: str(s.scadVar)
+    })),
+    combos: arr<any>(r.combos).map((c) => ({ id: str(c.id), name: str(c.name), colors: (c.colors ?? {}) as Record<string, string> })),
+    comboMode: r.comboMode === 'combosOnly' || r.comboMode === 'both' ? r.comboMode : 'free',
+    texts: arr<any>(r.texts).map((t) => ({
+      id: str(t.id), label: str(t.label, 'Nombre'), placeholder: str(t.placeholder), kind: t.kind === 'number' ? 'number' : 'text',
+      maxLength: typeof t.maxLength === 'number' ? t.maxLength : 12, required: t.required !== false, scadVar: str(t.scadVar)
+    })),
+    livePreview: r.livePreview !== false,
+    previewImage: r.previewImage ?? null,
+    askNotes: r.askNotes !== false,
+    options: arr<any>(r.options).map((o) => ({
+      id: str(o.id), label: str(o.label, 'Dibujo'), scadVar: str(o.scadVar), defaultChoiceID: o.defaultChoiceID ?? null,
+      choices: arr<any>(o.choices).map((c) => ({
+        id: str(c.id), name: str(c.name), value: str(c.value), image: c.image ?? null,
+        colors: (c.colors ?? {}) as Record<string, string>, zone: arr<number>(c.zone)
+      }))
+    })),
+    scadProject: str(r.scadProject, d.scadProject),
+    scadFixed: str(r.scadFixed),
+    overlayTextVar: str(r.overlayTextVar),
+    overlayFontVar: str(r.overlayFontVar),
+    overlaySlot: typeof r.overlaySlot === 'number' ? r.overlaySlot : -1
+  };
+}
+
+export const slotName = (s: ColorSlot): string => trim(s.name) || 'Pieza';
+export const comboName = (c: ColorCombo): string => trim(c.name) || 'Combinación';
+export const choiceName = (c: OptionChoice): string => trim(c.name) || 'Opción';
+export const choiceValue = (c: OptionChoice): string => trim(c.value) || choiceName(c);
+export const optionName = (o: CustomOption): string => trim(o.label) || 'Opción';
+export const defaultChoice = (o: CustomOption): OptionChoice | undefined => o.choices.find((c) => c.id === o.defaultChoiceID) ?? o.choices[0];
+
+/** Nombre del proyecto del generador: solo letras, números, - y _. */
+export function cleanScadProject(cz: ProductCustomization): string {
+  const plain = cz.scadProject.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return plain.replace(/[^a-z0-9_-]/g, '');
+}
+
+/** Valores fijos como pares variable/valor. */
+export function scadFixedPairs(cz: ProductCustomization): string[][] {
+  const out: string[][] = [];
+  for (const line of cz.scadFixed.split(/\r?\n/)) {
+    const t = line.trim();
+    const eq = t.indexOf('=');
+    if (eq < 0) continue;
+    const k = t.slice(0, eq).trim();
+    let v = t.slice(eq + 1).trim();
+    if (v.endsWith(';')) v = v.slice(0, -1);
+    if (v.length >= 2 && v.startsWith('"') && v.endsWith('"')) v = v.slice(1, -1);
+    if (k) out.push([k, v]);
+  }
+  return out;
+}
+
+// -- Colores por pieza ---------------------------------------------------------------------------
+
+const filamentById = (): Map<string, Filament> => new Map(catalogue().filaments.map((f) => [f.id, f]));
+
+export function slotOptions(s: ColorSlot): Filament[] {
+  const fil = filamentById();
+  if (s.mode === 'fixed') {
+    const f = fil.get(s.fixedFilamentID ?? s.defaultFilamentID ?? '');
+    return f ? [f] : [];
+  }
+  let ids = [...s.filamentIDs];
+  const palettes = list('palette');
+  for (const pid of s.paletteIDs) {
+    const pal = palettes.find((d) => d.id === pid);
+    if (pal) ids = ids.concat(arr<string>((pal.data as Record<string, unknown>).filamentIDs));
+  }
+  const seen = new Set<string>();
+  const out: Filament[] = [];
+  for (const id of ids) {
+    const f = fil.get(id);
+    if (!f || f.archived || seen.has(id)) continue;
+    seen.add(id);
+    out.push(f);
+  }
+  return out;
+}
+
+export function slotDefault(s: ColorSlot): Filament | undefined {
+  const opts = slotOptions(s);
+  return opts.find((f) => f.id === s.defaultFilamentID) ?? opts[0];
+}
+
+/** Resumen para la lista de productos («Colores: rojo, azul · Nombre a elegir»). */
+export function customizationSummary(p: Product): string {
+  const cz = customizationOf(p);
+  if (!cz.enabled) return '';
+  const parts: string[] = [];
+  for (const s of cz.slots.filter((x) => x.mode === 'choice')) {
+    const names = slotOptions(s).map((f) => filamentName(f).toLowerCase());
+    if (names.length > 1) parts.push(`${slotName(s)}: ${names.join(', ')}`);
+  }
+  if (cz.combos.length && cz.comboMode !== 'free') parts.push('combinaciones: ' + cz.combos.map(comboName).join(', '));
+  for (const o of cz.options.filter((x) => x.choices.length > 1)) parts.push(`${optionName(o)}: ` + o.choices.map((c) => choiceName(c).toLowerCase()).join(', '));
+  for (const t of cz.texts) parts.push(t.label.toLowerCase() + ' a elegir');
+  return parts.join(' · ');
+}
+
+// -- Configuración que lee la página --------------------------------------------------------------
+
+/** Imagen de vista previa que se puede recolorear: la elegida o la miniatura del cálculo. */
+function previewRef(p: Product, cz: ProductCustomization): string | null {
+  if (cz.previewImage) return cz.previewImage;
+  const jobs = new Map(list('job').map((d) => [d.id, d.data as Record<string, any>]));
+  const ids = [p.jobID, ...arr<any>(p.parts).map((x) => x.jobID)].filter((x): x is string => !!x);
+  for (const id of ids) {
+    const j = jobs.get(id);
+    if (j && typeof j.thumbnail === 'string' && j.thumbnail && !j.customImage) return j.thumbnail;
+  }
+  return null;
+}
+
+/** PNG (conserva el fondo transparente) si no pesa mucho; si no, JPG. */
+async function previewSrc(ref: string | null | undefined, assets: WebAssets): Promise<string | null> {
+  try {
+    const blob = await fileBlob(ref);
+    if (!blob) return null;
+    const bmp = await createImageBitmap(blob);
+    const k = Math.min(1, 520 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * k));
+    c.height = Math.max(1, Math.round(bmp.height * k));
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close();
+    const png = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'));
+    if (png && png.size < 450_000) return await assets.add(new Uint8Array(await png.arrayBuffer()), 'png');
+    return await assets.image(ref, 520, 0.85);
+  } catch {
+    return null;
+  }
+}
+
+export type WebCz = Record<string, any>;
+
+/** Equivalente a `Store.webCustomization`: null si el producto no es personalizable. */
+export async function webCustomization(p: Product, assets: WebAssets): Promise<WebCz | null> {
+  const cz = customizationOf(p);
+  if (!cz.enabled) return null;
+  const slots: WebCz[] = [];
+  const valid = new Set<string>();
+  for (const s of cz.slots) {
+    const opts = slotOptions(s);
+    const def = slotDefault(s);
+    if (!def) continue;
+    const d: WebCz = {
+      id: s.id,
+      name: slotName(s),
+      fixed: s.mode === 'fixed' || opts.length === 1,
+      src: s.previewHex ? normalizeHex(s.previewHex) : '',
+      def: def.id,
+      options: opts.map((f) => ({ id: f.id, name: filamentName(f), hex: normalizeHex(f.colorHex) })),
+      scad: trim(s.scadVar)
+    };
+    if (s.image) {
+      const img = await assets.image(s.image, 200, 0.75);
+      if (img) d.img = img;
+    }
+    slots.push(d);
+    valid.add(s.id);
+  }
+  const combos = cz.combos
+    .map((cb) => {
+      const colors: Record<string, string> = {};
+      for (const [k, v] of Object.entries(cb.colors)) if (valid.has(k)) colors[k] = v;
+      return Object.keys(colors).length ? { id: cb.id, name: comboName(cb), colors } : null;
+    })
+    .filter((x): x is NonNullable<typeof x> => !!x);
+  const texts = cz.texts.map((t) => ({
+    id: t.id, label: trim(t.label) || 'Texto', ph: t.placeholder, kind: t.kind, max: Math.max(1, t.maxLength), req: t.required, scad: trim(t.scadVar)
+  }));
+  const fil = filamentById();
+  const opts: WebCz[] = [];
+  for (const o of cz.options) {
+    const def = defaultChoice(o);
+    if (!def) continue;
+    const choices: WebCz[] = [];
+    for (const ch of o.choices) {
+      const d: WebCz = { id: ch.id, name: choiceName(ch), val: choiceValue(ch) };
+      const hex: Record<string, string> = {};
+      for (const [k, v] of Object.entries(ch.colors)) {
+        const f = fil.get(v);
+        if (valid.has(k) && f) hex[k] = normalizeHex(f.colorHex);
+      }
+      if (Object.keys(hex).length) d.hex = hex;
+      if (ch.zone.length === 5) d.zone = ch.zone;
+      if (ch.image) {
+        const src = await previewSrc(ch.image, assets);
+        if (src) d.img = src;
+      }
+      choices.push(d);
+    }
+    opts.push({ id: o.id, label: optionName(o), scad: trim(o.scadVar), def: def.id, choices });
+  }
+  if (!slots.length && !texts.length && !opts.length) return null;
+  const out: WebCz = { slots, combos, mode: combos.length ? cz.comboMode === 'combosOnly' ? 'combos' : cz.comboMode === 'both' ? 'both' : 'free' : 'free', texts, notes: cz.askNotes, view: false, opts };
+  const tv = trim(cz.overlayTextVar);
+  const text = tv ? cz.texts.find((t) => trim(t.scadVar) === tv) : undefined;
+  if (text) {
+    const ov: WebCz = { t: text.id };
+    const fv = trim(cz.overlayFontVar);
+    const fo = fv ? cz.options.find((o) => trim(o.scadVar) === fv) : undefined;
+    if (fo) ov.f = fo.id;
+    if (cz.overlaySlot >= 0 && cz.overlaySlot < cz.slots.length && valid.has(cz.slots[cz.overlaySlot].id)) ov.s = cz.slots[cz.overlaySlot].id;
+    out.ov = ov;
+  }
+  const project = cleanScadProject(cz);
+  if (project) {
+    out.scad = project;
+    out.scadFixed = scadFixedPairs(cz);
+  }
+  if (cz.livePreview && slots.some((s) => !s.fixed && s.src)) {
+    const src = await previewSrc(previewRef(p, cz), assets);
+    if (src) out.preview = src;
+  }
+  return out;
+}
+
+/** Puntitos de color de la tarjeta del producto. */
+export function miniSwatches(cfg: WebCz, esc: (t: string) => string): string {
+  const slots = cfg.slots as WebCz[];
+  const pick = slots.find((s) => !s.fixed);
+  if (!pick) return (cfg.texts as unknown[]).length ? '<b>Con tu texto</b>' : '';
+  const opts = pick.options as WebCz[];
+  let h = '';
+  for (const o of opts.slice(0, 8)) h += `<i style="--c:${esc(String(o.hex || '#CCCCCC'))}" title="${esc(String(o.name || ''))}"></i>`;
+  h += opts.length > 8 ? `<b>+${opts.length - 8}</b>` : `<b>${opts.length} colores</b>`;
+  return h;
+}

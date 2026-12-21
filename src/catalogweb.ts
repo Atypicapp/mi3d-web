@@ -1,3 +1,5 @@
+import { webCustomization, miniSwatches, type WebCz } from './custom';
+import { CART_JS_FULL, EXTRA_CSS, SHEET_HTML } from './czscript';
 import {
   catalogSections, catalogTitle, cleanHandle, instagramProfile, orderHashtag, productImageRef, productsById, tiktokProfile, webAddress, whatsappNumber,
   type Catalog
@@ -114,7 +116,7 @@ function orderBar(): string {
   return x;
 }
 
-function scriptTag(catTitle: string): string {
+function scriptTag(catTitle: string, cz: Record<string, WebCz> = {}, ph: Record<string, string[]> = {}): string {
   const s = S();
   const cfg = {
     cat: catTitle,
@@ -123,11 +125,11 @@ function scriptTag(catTitle: string): string {
     ig: cleanHandle(String(s.instagram ?? '')),
     mail: String(s.email ?? ''),
     tag: orderHashtag(),
-    cz: {},
-    ph: {}
+    cz,
+    ph
   };
   const json = JSON.stringify(cfg).replace(/<\//g, '<\\/');
-  return `(function(){var CFG=${json};\n${CART_JS}\n})();`;
+  return `(function(){var CFG=${json};\n${CART_JS_FULL}\n})();`;
 }
 
 function page(title: string, accent: string, body: string, script: string): string {
@@ -137,7 +139,8 @@ function page(title: string, accent: string, body: string, script: string): stri
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="${esc(accent)}">
 <title>${esc(title)}</title>
-<style>${css(accent)}</style></head>
+<style>${css(accent)}
+${EXTRA_CSS}</style></head>
 <body><main>
 ${body}
 </main>
@@ -183,6 +186,7 @@ export async function catalogHTML(c: Catalog, assets: WebAssets, hasSite: boolea
   if (withChips) sections.forEach((sec, i) => (body += `<a href="#s${i}">${esc(sec.title)}</a>`));
   body += '</nav>';
 
+  const custom: Record<string, WebCz> = {};
   for (let si = 0; si < sections.length; si++) {
     const sec = sections[si];
     if (sec.title) body += `<h2 class="section" id="s${si}">${esc(sec.title)}</h2>`;
@@ -190,6 +194,9 @@ export async function catalogHTML(c: Catalog, assets: WebAssets, hasSite: boolea
     for (const e of sec.entries) {
       const ref = e.sku ? ` (Ref. ${e.sku})` : '';
       const tiers = e.tiers.map((t) => `[${t.min},${t.unit}]`).join(',');
+      const prod = prods.get(e.id);
+      const cfg = prod ? await webCustomization(prod, assets) : null;
+      if (cfg) custom[e.id] = cfg;
       body += `<article class="card" data-pid="${esc(e.id)}" data-name="${esc(e.name + (e.variant ? ' ' + e.variant : ''))}" data-ref="${esc(ref)}" data-price="${e.priceValue}" data-tiers="[${tiers}]" data-vg="${esc(e.group)}" data-offers="${esc(prods.get(e.id) && c.showPrices ? offerData(prods.get(e.id)!, promos, code) : '[]')}">`;
       const img = await assets.image(e.imageRef, 640);
       body += '<div class="frame"><span class="ribbon" hidden></span>' + (img ? `<img src="${esc(img)}" alt="${esc(e.name)}" loading="lazy">` : '<div class="ph"></div>') + '</div>';
@@ -201,7 +208,12 @@ export async function catalogHTML(c: Catalog, assets: WebAssets, hasSite: boolea
         const shared = e.group && (groupCount.get(e.group) ?? 0) > 1;
         body += `<span class="vol"><span class="vt">${esc(e.volumeText)}</span>${shared ? `<br>Se suma con otros modelos «${esc(e.group)}»` : ''}</span>`;
       }
-      if (c.orderForm) {
+      if (cfg) {
+        body += '<span class="badge">Personalizable</span>';
+        body += `<div class="bottom"><div class="mini">${miniSwatches(cfg, esc)}</div>`;
+        if (c.orderForm) body += '<button type="button" class="btn cz-open">Personalizar</button><p class="incart" hidden></p>';
+        body += '</div>';
+      } else if (c.orderForm) {
         body +=
           '<div class="bottom"><div class="qty"><button type="button" class="minus" aria-label="Quitar uno">−</button><span class="n">0</span><button type="button" class="plus" aria-label="Añadir uno">+</button></div>' +
           '<input class="opt" type="text" placeholder="Color o detalle" hidden></div>';
@@ -212,8 +224,11 @@ export async function catalogHTML(c: Catalog, assets: WebAssets, hasSite: boolea
   }
   if (c.footer) body += `<footer class="note">${esc(c.footer)}</footer>`;
   let script = '';
-  if (c.orderForm) body += orderBar();
-  if (c.orderForm || promos.length) script = scriptTag(catalogTitle(c));
+  if (c.orderForm) {
+    body += orderBar();
+    if (Object.keys(custom).length) body += SHEET_HTML;
+  }
+  if (c.orderForm || promos.length) script = scriptTag(catalogTitle(c), c.orderForm ? custom : {}, {});
   return page(catalogTitle(c) + (s.studioName ? ` · ${s.studioName}` : ''), accentOf(), body, script);
 }
 
@@ -422,151 +437,4 @@ body.only-deals article.card:not(.deal),body.only-deals .nodeals{display:none}`;
 }
 
 // Pedido: se guarda en el navegador del cliente (claves y formato del mensaje idénticos a los de la app de iPhone).
-const CART_JS = String.raw`var cat=CFG.cat,cur=CFG.cur,phone=CFG.phone,ig=CFG.ig,mail=CFG.mail,tag=CFG.tag;
-var KEY='pedido:'+tag,WHO='pedido-nombre:'+tag,NOTES='pedido-notas:'+tag;
-function $(id){return document.getElementById(id);}
-function each(sel,fn,root){[].slice.call((root||document).querySelectorAll(sel)).forEach(fn);}
-function load(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){return {};}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(cart));}catch(e){}}
-function getv(k){try{return localStorage.getItem(k)||'';}catch(e){return '';}}
-function putv(k,v){try{localStorage.setItem(k,v);}catch(e){}}
-var cart=load();
-var items=[].slice.call(document.querySelectorAll('article[data-name]'));
-var bar=$('bar'),panel=$('panel'),list=$('list'),who=$('who'),notes=$('notes'),msg=$('msg');
-function fmt(v){try{return v.toLocaleString('es-ES',{style:'currency',currency:cur});}catch(e){return v.toFixed(2)+' '+cur;}}
-function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-function pkey(e){return e.name+'|'+e.ref;}
-function gkey(e){return e.vg?'g:'+e.vg:'p:'+pkey(e);}
-function qtyBy(fn,k,skip){var q=0;Object.keys(cart).forEach(function(x){var e=cart[x];if(x!==skip&&e&&e.n>0&&fn(e)===k)q+=e.n;});return q;}
-function unitFor(price,tiers,q){var u=price||0;(tiers||[]).forEach(function(t){if(q>=t[0])u=t[1];});return u;}
-function unit(e){return unitFor(e.price,e.tiers,qtyBy(gkey,gkey(e)));}
-function entries(){return Object.keys(cart).map(function(k){var e=cart[k];if(e)e.k=k;return e;}).filter(function(e){return e&&e.n>0;});}
-function readCard(a){var t=[];try{t=JSON.parse(a.dataset.tiers||'[]');}catch(x){}var base=+a.dataset.price||0,o=a._offer;
-  return {name:a.dataset.name,ref:a.dataset.ref,price:o?o.p:base,base:base,tiers:o?o.t:t,vg:a.dataset.vg||'',promo:o?o.n:''};}
-/* ---------- Ofertas (la página decide según la fecha) ---------- */
-var NOW=Date.now();
-function liveOffer(a){var list=[],best=null;try{list=JSON.parse(a.dataset.offers||'[]');}catch(x){}
-  list.forEach(function(o){if(NOW>=o.s&&(!o.e||NOW<o.e)&&(!best||o.p<best.p))best=o;});return best;}
-function countdown(ms){var m=Math.max(0,Math.ceil(ms/60000)),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;
-  return d>0?d+' d '+h+' h':(h>0?h+' h '+mi+' min':mi+' min');}
-var deals=0,first=false;
-items.forEach(function(a){
-  var o=liveOffer(a);a._offer=o;if(!o)return;
-  deals++;if(o.f)first=true;a.classList.add('deal');
-  var r=a.querySelector('.ribbon');if(r){r.textContent=o.b;r.style.background=o.bg;r.style.color=o.fg;r.hidden=false;}
-  var base=+a.dataset.price||0,w=a.querySelector('.was'),n=a.querySelector('.now'),sv=a.querySelector('.save'),vt=a.querySelector('.vt');
-  if(w&&base>0){w.textContent=fmt(base);w.hidden=false;}
-  if(n)n.textContent=(n.dataset.from?'Desde ':'')+fmt(o.p);
-  if(sv&&base>o.p){sv.textContent='Ahorras '+fmt(base-o.p);sv.hidden=false;}
-  if(vt&&o.v)vt.textContent=o.v;
-});
-if(first)each('.grid,.list',function(g){[].slice.call(g.children).filter(function(c){return c.classList.contains('deal');}).reverse().forEach(function(c){g.insertBefore(c,g.firstChild);});});
-each('h2.section',function(h){var g=h.nextElementSibling;if(g&&!g.querySelector('.deal')){h.classList.add('nodeals');g.classList.add('nodeals');}});
-function onlyDeals(on){document.body.classList.toggle('only-deals',on);var c=document.querySelector('.chip-deal');if(c)c.setAttribute('aria-pressed',on);}
-var chips=$('chips');
-if(chips&&deals>0){
-  var chip=document.createElement('a');chip.href='#';chip.className='chip-deal';chip.textContent='🔥 Ofertas ('+deals+')';chip.setAttribute('role','button');
-  chip.onclick=function(ev){ev.preventDefault();onlyDeals(!document.body.classList.contains('only-deals'));};
-  chips.insertBefore(chip,chips.firstChild);chips.hidden=false;
-}
-function paintPromos(){
-  NOW=Date.now();
-  each('.promo',function(b){
-    var s=+b.dataset.s,e=+b.dataset.e||0,t=+b.dataset.t||s,state=NOW<s?(NOW>=t?'soon':''):(e&&NOW>=e?'':'live');
-    if(b.dataset.state&&b.dataset.state!==state&&b.dataset.state!=='')location.reload();
-    b.dataset.state=state;b.hidden=!state;b.classList.toggle('soon',state==='soon');
-    var c=b.querySelector('.promo-c');
-    if(c)c.textContent=!state||b.dataset.cd!=='1'||(state==='live'&&!e)?'':(state==='soon'?'⏳ Empieza en '+countdown(s-NOW):'⏳ Termina en '+countdown(e-NOW));
-  });
-}
-paintPromos();setInterval(paintPromos,30000);
-each('.promo-go',function(btn){btn.onclick=function(){
-  var d=document.querySelector('article.deal');
-  if(d){onlyDeals(true);d.scrollIntoView({behavior:'smooth',block:'center'});}
-  else{var cats=document.querySelector('.cats');if(cats)cats.scrollIntoView({behavior:'smooth'});}
-};});
-each('a.cat[data-promo]',function(a){var w=[];try{w=JSON.parse(a.dataset.promo||'[]');}catch(x){}
-  if(w.some(function(x){return NOW>=x[0]&&(!x[1]||NOW<x[1]);})){var r=a.querySelector('.ribbon');if(r)r.hidden=false;}});
-function text(){
-  var es=entries(),groups={},order=[],total=0,units=0,saved=0;
-  es.forEach(function(e){units+=e.n;total+=e.n*unit(e);var g=e.cat||'';if(!groups[g]){groups[g]=[];order.push(g);}
-    if(e.base>e.price)saved+=e.n*(e.base-e.price);
-    var l='- '+e.n+' × '+e.name+e.ref+(e.promo&&e.base>e.price?' (oferta '+e.promo+')':'')+(e.opt?' — '+e.opt:'');
-    (e.lines||[]).forEach(function(x){l+='\n   ↳ '+x;});
-    if(e.notes)l+='\n   ↳ Notas: '+e.notes;
-    (e.codes||[]).forEach(function(c){if(c)l+='\n   ↳ Código: '+c;});
-    groups[g].push(l);});
-  var t='¡Hola! Quiero hacer este pedido:';
-  order.forEach(function(g){t+='\n'+(order.length>1&&g?'\nCatálogo «'+g+'»:\n':'\n')+groups[g].join('\n');});
-  if(total>0)t+='\n\nTotal aproximado: '+fmt(total);
-  if(saved>0.004)t+='\nAhorro con las ofertas: '+fmt(saved);
-  var nt=notes?notes.value.trim():'';if(nt)t+='\nNotas del pedido: '+nt;
-  var w=who?who.value.trim():'';if(w)t+='\nNombre: '+w;
-  t+='\n'+tag;
-  return {t:t,units:units,total:total,saved:saved};
-}
-function paintCards(){
-  items.forEach(function(a){
-    var info=readCard(a),nEl=a.querySelector('.n');if(!nEl)return;
-    var e=cart[pkey(info)],n=e?e.n:0,opt=a.querySelector('.opt');
-    nEl.textContent=n;
-    if(opt){opt.hidden=n===0;if(e&&document.activeElement!==opt)opt.value=e.opt||'';}
-    a.classList.toggle('on',n>0);
-  });
-}
-function paintList(){
-  var h='';
-  entries().forEach(function(e){
-    var u=unit(e);
-    h+='<div class="row"><div class="rtxt"><b>'+e.n+' ×</b> '+esc(e.name)+(e.opt?' <i>('+esc(e.opt)+')</i>':'')+(e.cat&&e.cat!==cat?' <small>· '+esc(e.cat)+'</small>':'');
-    if(u>0)h+='<span class="sub">'+fmt(u)+' c/u'+(u<e.price-0.001?' (precio por volumen'+(e.vg?' «'+esc(e.vg)+'»':'')+')':'')+'</span>';
-    (e.lines||[]).forEach(function(x){h+='<span class="sub">'+esc(x)+'</span>';});
-    if(e.notes)h+='<span class="sub">Notas: '+esc(e.notes)+'</span>';
-    h+='</div><div class="racts"><button type="button" data-k="'+esc(e.k)+'" aria-label="Quitar">✕</button></div></div>';
-  });
-  h+='<button type="button" id="clear" class="link">Vaciar el pedido</button>';
-  list.innerHTML=h;
-  each('button[data-k]',function(b){b.onclick=function(){delete cart[b.dataset.k];save();update();};},list);
-  $('clear').onclick=function(){cart={};save();update();panel.hidden=true;};
-}
-function update(){
-  if(!bar)return;
-  var r=text();bar.hidden=r.units===0;
-  $('units').textContent=r.units+(r.units===1?' pieza':' piezas');
-  $('total').textContent=r.total>0?fmt(r.total):'';
-  var sv=$('saved');if(sv){sv.textContent=r.saved>0.004?'Ahorras '+fmt(r.saved):'';}
-  paintCards();if(!panel.hidden)paintList();
-}
-function change(a,delta){
-  var info=readCard(a),k=pkey(info),e=cart[k]||{name:info.name,ref:info.ref,n:0,opt:''};
-  e.price=info.price;e.base=info.base;e.promo=info.promo;e.tiers=info.tiers;e.vg=info.vg;e.cat=cat;e.n=Math.max(0,(e.n||0)+delta);
-  var o=a.querySelector('.opt');e.opt=o?o.value.trim():'';
-  if(e.n>0)cart[k]=e;else delete cart[k];save();update();
-}
-function copy(t){
-  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){msg.textContent='Pedido copiado: pégalo en el mensaje.';},function(){msg.textContent='No se pudo copiar.';});}
-  else{msg.textContent='No se pudo copiar.';}}
-if(bar){
-  who.value=getv(WHO);notes.value=getv(NOTES);
-  items.forEach(function(a){
-    var p=a.querySelector('.plus'),m=a.querySelector('.minus'),o=a.querySelector('.opt');
-    if(p)p.onclick=function(){change(a,1);};
-    if(m)m.onclick=function(){change(a,-1);};
-    if(o)o.oninput=function(){var e=cart[pkey(readCard(a))];if(e){e.opt=this.value.trim();save();}};
-  });
-  who.oninput=function(){putv(WHO,who.value);};
-  notes.oninput=function(){putv(NOTES,notes.value);};
-  $('toggle').onclick=function(){panel.hidden=!panel.hidden;if(!panel.hidden)paintList();};
-  window.addEventListener('pageshow',function(){cart=load();update();});
-  window.addEventListener('storage',function(){cart=load();update();});
-  each('#bar .send button',function(b){
-    b.onclick=function(){
-      var t=text().t,to=b.dataset.to;
-      if(to==='wa'){location.href='https://wa.me/'+phone+'?text='+encodeURIComponent(t);}
-      else if(to==='ig'){copy(t);setTimeout(function(){location.href='https://ig.me/m/'+ig;},700);}
-      else if(to==='mail'){location.href='mailto:'+mail+'?subject='+encodeURIComponent('Pedido')+'&body='+encodeURIComponent(t);}
-      else{copy(t);}
-    };
-  });
-}
-update();`;
+
