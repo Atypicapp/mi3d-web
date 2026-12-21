@@ -231,3 +231,40 @@ export function catalogSections(c: Catalog): { title: string; entries: CatalogEn
   return order.map((t) => ({ title: t, entries: groups.get(t)! }));
 }
 
+
+// -- Enlace del código QR y contacto --------------------------------------------------------------
+
+export const QR_LABELS: Record<Catalog['qrLink'], string> = {
+  page: 'Enlace del catálogo', instagram: 'Instagram', whatsapp: 'WhatsApp', website: 'Web', tiktok: 'TikTok', none: 'Sin código QR'
+};
+
+/** A dónde lleva el QR del catálogo (vacío si no hay dato para ese destino). */
+export function catalogLink(c: Catalog): string {
+  const s = settings() as Record<string, any>;
+  switch (c.qrLink) {
+    case 'page': return c.publishedURL || '';
+    case 'instagram': return instagramProfile(String(s.instagram ?? '')) ?? '';
+    case 'tiktok': return tiktokProfile(String(s.tiktok ?? '')) ?? '';
+    case 'whatsapp': {
+      const n = whatsappNumber(String(s.phone ?? ''));
+      return n ? `https://wa.me/${n}` : '';
+    }
+    case 'website': {
+      const w = String(s.website ?? '').trim();
+      return w ? (/^https?:/i.test(w) ? w : 'https://' + w) : '';
+    }
+    default: return '';
+  }
+}
+
+/** Líneas de contacto del estudio (sin datos de clientes). */
+export function catalogContact(): string[] {
+  const s = settings() as Record<string, any>;
+  const out: string[] = [];
+  const ig = cleanHandle(String(s.instagram ?? ''));
+  if (ig) out.push(`Instagram @${ig}`);
+  const tt = cleanHandle(String(s.tiktok ?? ''));
+  if (tt) out.push(`TikTok @${tt}`);
+  for (const k of ['website', 'email', 'phone']) if (String(s[k] ?? '').trim()) out.push(String(s[k]).trim());
+  return out;
+}

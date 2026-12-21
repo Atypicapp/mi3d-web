@@ -19,6 +19,7 @@ import { importView, moreView, settingsView } from './views/more';
 import { orderEditorView, ordersView } from './views/orders';
 import { productEditorView, productsView } from './views/products';
 import { customEditorView } from './views/custom';
+import { catalogPdfView } from './views/catalogpdf';
 import { queueView } from './views/queue';
 
 const app = document.getElementById('app')!;
@@ -84,6 +85,7 @@ function view(tab: string, sub: string, third: string): HTMLElement {
       if (sub === 'resumen') return summaryView();
       if (sub === 'impresoras') return printersView();
       if (sub === 'ofertas') return third ? promoEditorView(third) : promosView();
+      if (sub === 'catalogo-pdf' && third) return catalogPdfView(third);
       if (sub === 'catalogos') return third ? catalogEditorView(third) : catalogsView();
       if (sub === 'web') return webSettingsView();
       if (sub === 'ajustes') return settingsView();

@@ -211,6 +211,29 @@ export function productEditorView(id: string): HTMLElement {
   paintInfo();
   paintTiers();
 
+  // -- Piezas (cálculos que forman el producto) ------------------------------------------------
+  const partsBox = h('div', { class: 'card' });
+  const paintParts = () => {
+    const jobs = [...cat.jobs].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    const rows = (p.parts ?? []).map((part, i) => {
+      const sel = h('select', { onchange: (e: Event) => { part.jobID = (e.target as HTMLSelectElement).value || null; paintInfo(); } },
+        h('option', { value: '' }, '— Elige un cálculo —'), ...jobs.map((j) => h('option', { value: j.id }, j.name || 'Sin nombre')));
+      sel.value = part.jobID ?? '';
+      return h('div', { class: 'subcard' },
+        h('label', { class: 'field' }, h('span', { class: 'field-label' }, `Pieza ${i + 1}`), sel),
+        h('div', { class: 'two' },
+          numField('Cantidad', 'uds por producto', () => part.quantity, (n) => (part.quantity = Math.max(1, Math.round(n))), paintInfo),
+          h('div', { class: 'field' }, h('button', { class: 'btn small danger', type: 'button', onclick: () => { p.parts.splice(i, 1); paintParts(); paintInfo(); } }, 'Quitar'))));
+    });
+    partsBox.replaceChildren(
+      h('p', { class: 'muted' }, (p.parts ?? []).length
+        ? 'El coste del producto suma estas piezas. Si no hay ninguna, se usa el cálculo vinculado de arriba.'
+        : 'Opcional: para un producto hecho de varias impresiones (por ejemplo, base + tapa), añade cada cálculo como pieza.'),
+      ...rows,
+      h('button', { class: 'btn block', type: 'button', onclick: () => { p.parts = [...(p.parts ?? []), { id: uuid(), jobID: null, quantity: 1, filamentOverrides: {} }]; paintParts(); } }, 'Añadir pieza'));
+  };
+  paintParts();
+
   const actions: HTMLElement[] = [
     h('button', { class: 'btn primary', type: 'button', onclick: async () => { await save('product', p, p.id); location.hash = back; } }, 'Guardar')
   ];
@@ -243,9 +266,8 @@ export function productEditorView(id: string): HTMLElement {
           h('p', { class: 'muted' }, customizationOf(p).enabled ? customizationSummary(p) || 'Activada.' : 'Sin personalización: se vende tal cual.'),
           h('a', { class: 'btn', href: `#/inventario/personalizar/${p.id}` }, customizationOf(p).enabled ? 'Editar personalización' : 'Personalizar este producto'))
       : null,
-    (p.parts ?? []).length
-      ? h('p', { class: 'muted' }, `Este producto está formado por ${p.parts.length} pieza(s) de otros cálculos; entran en el coste. Su edición llegará más adelante.`)
-      : null,
+    h('h3', {}, 'Piezas del producto'),
+    partsBox,
     h('h3', {}, 'Precios por cantidad'),
     tiersBox,
     preview,

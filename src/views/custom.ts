@@ -5,7 +5,7 @@ import { h, toNum } from '../ui';
 import { imageEl, uploadBlob } from '../files';
 import { jpegFlat } from '../catalogweb';
 import {
-  applyFicha, choiceName, customizationOf, newSlot, optionName, parseFicha, slotName, suggestedSlots,
+  applyFicha, customizationOf, newSlot, optionName, parseFicha, slotName, slotOptions, suggestedSlots,
   type ColorSlot, type CustomOption, type CustomText, type OptionChoice, type ProductCustomization
 } from '../custom';
 
@@ -34,6 +34,7 @@ export function customEditorView(id: string): HTMLElement {
     s.value = get();
     return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), s);
   };
+  const slotChoices = (sl: ColorSlot): [string, string][] => slotOptions(sl).map((f): [string, string] => [f.id, filamentName(f)]);
   const filamentOptions = (): [string, string][] => [['', '— Ninguno —'], ...filaments.map((f): [string, string] => [f.id, filamentName(f)])];
 
   // -- Piezas de color --------------------------------------------------------------------------
@@ -148,7 +149,20 @@ export function customEditorView(id: string): HTMLElement {
           msg.textContent = fresh.length ? `Añadidas ${fresh.length} pieza(s) del cálculo.` : 'No hay piezas nuevas en el cálculo.';
           paintAll();
         } }, 'Leer del cálculo')),
-      ...(cz.combos.length ? [h('p', { class: 'muted' }, `Tiene ${cz.combos.length} combinación(es) de colores importadas de I3D; se publican tal cual. Su edición llegará más adelante.`)] : []),
+      h('h2', {}, 'Combinaciones de colores'),
+      ...(cz.slots.some((x) => x.mode === 'choice') ? [] : [h('p', { class: 'muted' }, 'Las combinaciones ponen un color a cada pieza que el cliente puede elegir. Primero marca alguna pieza como «El cliente elige».')]),
+      ...(cz.slots.some((x) => x.mode === 'choice')
+        ? [
+            select('Cómo se elige el color', [['free', 'Pieza a pieza'], ['combosOnly', 'Solo combinaciones'], ['both', 'Combinaciones o pieza a pieza']], () => cz.comboMode, (v) => (cz.comboMode = v as ProductCustomization['comboMode'])),
+            ...cz.combos.map((cb, i) =>
+              h('div', { class: 'subcard' },
+                text('Nombre de la combinación', () => cb.name, (v) => (cb.name = v)),
+                ...cz.slots.filter((x) => x.mode === 'choice').map((sl) =>
+                  select(slotName(sl), [['', '— Sin definir —'], ...slotChoices(sl)], () => cb.colors[sl.id] ?? '', (v) => { if (v) cb.colors[sl.id] = v; else delete cb.colors[sl.id]; })),
+                h('button', { class: 'btn small danger', type: 'button', onclick: () => { cz.combos.splice(i, 1); paintAll(); } }, 'Quitar'))),
+            h('button', { class: 'btn', type: 'button', onclick: () => { cz.combos.push({ id: uuid().toUpperCase(), name: '', colors: {} }); paintAll(); } }, 'Añadir combinación')
+          ]
+        : []),
       h('h2', {}, 'Textos'),
       ...cz.texts.map((t, i) => textCard(t, i)),
       h('button', { class: 'btn', type: 'button', onclick: () => { cz.texts.push({ id: uuid().toUpperCase(), label: 'Nombre', placeholder: '', kind: 'text', maxLength: 12, required: true, scadVar: '' }); paintAll(); } }, 'Añadir texto'),

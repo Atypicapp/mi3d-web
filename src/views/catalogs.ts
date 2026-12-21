@@ -5,6 +5,8 @@ import { isConfigured, publishCatalog, republishAll, siteURL, unpublishCatalog }
 import { productName } from '../sales';
 import { get, isLoaded, remove, save } from '../store';
 import { h, lock, norm } from '../ui';
+import { catalogLink, QR_LABELS } from '../catalogs';
+import { qrPng, qrSvg } from '../qr';
 
 // -- Lista de catálogos ----------------------------------------------------------------------------
 
@@ -124,10 +126,11 @@ export function catalogEditorView(id: string): HTMLElement {
   };
   const check = (label: string, key: 'showPrices' | 'pricesFrom' | 'groupByCategory' | 'orderForm'): HTMLElement =>
     h('label', { class: 'field check' }, h('input', { type: 'checkbox', checked: c[key], onchange: (e: Event) => ((c[key] as boolean) = (e.target as HTMLInputElement).checked) }), h('span', {}, label));
+  let repaintQr: () => void = () => {};
   const select = (label: string, key: 'layout' | 'qrLink', choices: [string, string][]): HTMLElement => {
     const s = h('select', {}, ...choices.map(([v, t]) => h('option', { value: v }, t)));
     s.value = String(c[key]);
-    s.addEventListener('change', () => ((c[key] as string) = s.value));
+    s.addEventListener('change', () => { (c[key] as string) = s.value; if (key === 'qrLink') repaintQr(); });
     return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), s);
   };
 
@@ -271,6 +274,27 @@ export function catalogEditorView(id: string): HTMLElement {
 
   const search = h('input', { type: 'search', class: 'search', placeholder: 'Buscar producto para añadir…', oninput: (e: Event) => { q.text = (e.target as HTMLInputElement).value; paintPicker(); } });
 
+  const qrBox = h('div', { class: 'card' });
+  const paintQr = () => {
+    const link = c.qrLink === 'none' ? '' : catalogLink(c);
+    const svg = h('div', { class: 'qr-prev' });
+    if (link) svg.innerHTML = qrSvg(link, 140);
+    qrBox.replaceChildren(
+      h('p', { class: 'muted' }, link ? `El código lleva a: ${link}` : c.qrLink === 'none' ? 'Sin código QR.' : `No hay dato para «${QR_LABELS[c.qrLink]}»: rellénalo en Ajustes${c.qrLink === 'page' ? ' o publica el catálogo' : ''}.`),
+      ...(link ? [svg] : []),
+      h('div', { class: 'toolbar' },
+        h('a', { class: 'btn', href: `#/mas/catalogo-pdf/${c.id}` }, 'Ver PDF imprimible'),
+        link ? h('button', { class: 'btn', type: 'button', onclick: async () => {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(await qrPng(link));
+          a.download = `QR ${c.title || 'catalogo'}.png`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        } }, 'Descargar QR') : null),
+      h('small', { class: 'muted' }, 'El PDF usa lo último que hayas guardado.'));
+  };
+  paintQr();
+  repaintQr = paintQr;
   return h(
     'section',
     { 'data-editor': '' },
@@ -281,6 +305,7 @@ export function catalogEditorView(id: string): HTMLElement {
       check('Mostrar precios', 'showPrices'), check('Precio «desde»', 'pricesFrom'), check('Agrupar por categoría', 'groupByCategory'), check('Hoja de pedido en la web', 'orderForm'),
       select('Código QR del PDF', 'qrLink', [['page', 'Enlace del catálogo'], ['instagram', 'Instagram'], ['whatsapp', 'WhatsApp'], ['website', 'Web'], ['tiktok', 'TikTok'], ['none', 'Sin código QR']])),
     h('h3', {}, 'Portada'), h('div', { class: 'card' }, coverBox),
+    h('h3', {}, 'PDF y código QR'), qrBox,
     h('h3', {}, 'Productos del catálogo'), chosen,
     h('h3', {}, 'Añadir productos'), search, picker,
     h('div', { class: 'card' }, linkBox, msg, h('div', { class: 'sheet-actions' }, saveBtn, pubBtn),
