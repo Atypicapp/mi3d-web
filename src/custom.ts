@@ -1,7 +1,9 @@
 import { catalogue } from './data';
 import { filamentName, type Filament } from './models';
 import { list } from './store';
-import { fileBlob } from './files';
+import { fileBlob, uploadBlob } from './files';
+import { uuid } from './models';
+import { allParts } from './sales';
 import { normalizeHex } from './slicer';
 import type { Product } from './sales';
 import type { WebAssets } from './catalogweb';
@@ -292,4 +294,157 @@ export function miniSwatches(cfg: WebCz, esc: (t: string) => string): string {
   for (const o of opts.slice(0, 8)) h += `<i style="--c:${esc(String(o.hex || '#CCCCCC'))}" title="${esc(String(o.name || ''))}"></i>`;
   h += opts.length > 8 ? `<b>+${opts.length - 8}</b>` : `<b>${opts.length} colores</b>`;
   return h;
+}
+
+// -- Ficha del generador (`<proyecto>.i3d.json`) -------------------------------------------------
+
+export interface GeneratorFicha {
+  formato: string;
+  proyecto: string;
+  opciones: { variable: string; etiqueta: string; defecto?: string; valores: { valor: string; nombre: string; foto?: string; zona?: number[]; colores?: string[] }[] }[];
+  textos: { variable: string; etiqueta: string; max?: number }[];
+  fijos?: string[][];
+  fotoColores?: string[];
+  textoColor?: number;
+  textoNombre?: string;
+  tipografia?: string;
+}
+
+export function parseFicha(text: string): GeneratorFicha {
+  const f = JSON.parse(text) as GeneratorFicha;
+  if (!f || typeof f !== 'object' || !f.proyecto || !Array.isArray(f.opciones)) throw new Error('Ese archivo no es una ficha del generador.');
+  f.textos = Array.isArray(f.textos) ? f.textos : [];
+  return f;
+}
+
+const rgb = (hex: string): [number, number, number] | null => {
+  const m = /^#?([0-9a-f]{6})/i.exec(hex.trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+/** El filamento del inventario con el color más parecido. */
+export function nearestFilament(hex: string): Filament | undefined {
+  const t = rgb(hex);
+  if (!t) return undefined;
+  let best: Filament | undefined;
+  let bd = Infinity;
+  for (const f of catalogue().filaments.filter((x) => !x.archived)) {
+    const c = rgb(f.colorHex);
+    if (!c) continue;
+    const d = (c[0] - t[0]) ** 2 + (c[1] - t[1]) ** 2 + (c[2] - t[2]) ** 2;
+    if (d < bd) { bd = d; best = f; }
+  }
+  return best;
+}
+
+async function dataUrlBlob(url: string): Promise<Blob | null> {
+  try {
+    const r = await fetch(url);
+    return await r.blob();
+  } catch {
+    return null;
+  }
+}
+
+export const newSlot = (): ColorSlot => ({
+  id: uuid().toUpperCase(), materialKey: '', name: '', mode: 'fixed', fixedFilamentID: null, filamentIDs: [], paletteIDs: [],
+  defaultFilamentID: null, previewHex: '', image: null, scadVar: ''
+});
+
+/** Rellena la personalización con la ficha. Conserva los nombres ya puestos. Devuelve un resumen. */
+export async function applyFicha(f: GeneratorFicha, cz: ProductCustomization, productId: string): Promise<string> {
+  cz.enabled = true;
+  cz.scadProject = f.proyecto;
+  (f.fotoColores ?? []).forEach((hex, i) => {
+    if (i < cz.slots.length) cz.slots[i].previewHex = normalizeHex(hex);
+    else {
+      const s = newSlot();
+      s.name = i === 0 ? 'Base' : `Color ${i + 1}`;
+      const near = nearestFilament(hex);
+      s.fixedFilamentID = near?.id ?? null;
+      s.defaultFilamentID = s.fixedFilamentID;
+      s.filamentIDs = near ? [near.id] : [];
+      s.previewHex = normalizeHex(hex);
+      cz.slots.push(s);
+    }
+  });
+  let photos = 0;
+  for (const o of f.opciones) {
+    let opt = cz.options.find((x) => x.scadVar === o.variable);
+    const isNew = !opt;
+    if (!opt) opt = { id: uuid().toUpperCase(), label: o.etiqueta, scadVar: o.variable, choices: [], defaultChoiceID: null };
+    const old = opt.choices;
+    const choices: OptionChoice[] = [];
+    for (const v of o.valores) {
+      const prev = old.find((c) => choiceValue(c) === v.valor);
+      const ch: OptionChoice = prev ?? { id: uuid().toUpperCase(), name: '', value: '', image: null, colors: {}, zone: [] };
+      if (!prev || !ch.name) ch.name = v.nombre;
+      ch.value = v.valor;
+      if (v.foto) {
+        const blob = await dataUrlBlob(v.foto);
+        if (blob) {
+          try {
+            ch.image = await uploadBlob(`img/${productId}/opciones/${ch.id}.${blob.type.includes('png') ? 'png' : 'jpg'}`, blob);
+            photos++;
+          } catch { /* sin conexión: la opción se queda sin foto */ }
+        }
+      }
+      if (v.zona && v.zona.length === 5) ch.zone = v.zona;
+      if (v.colores) {
+        const map: Record<string, string> = {};
+        v.colores.forEach((hex, i) => {
+          if (i < cz.slots.length) {
+            const near = nearestFilament(hex);
+            if (near) map[cz.slots[i].id] = near.id;
+          }
+        });
+        ch.colors = map;
+      }
+      choices.push(ch);
+    }
+    opt.choices = choices;
+    const def = o.defecto ? choices.find((c) => choiceValue(c) === o.defecto) : undefined;
+    if (def) opt.defaultChoiceID = def.id;
+    if (isNew) cz.options.push(opt);
+  }
+  for (const t of f.textos) {
+    if (cz.texts.some((x) => x.scadVar === t.variable)) continue;
+    const blank = cz.texts.find((x) => !x.scadVar && x.label.toLowerCase() === t.etiqueta.toLowerCase());
+    if (blank) { blank.scadVar = t.variable; continue; }
+    cz.texts.push({ id: uuid().toUpperCase(), label: t.etiqueta, placeholder: t.variable.startsWith('nombre') ? 'Ej. Lucía' : '', kind: 'text', maxLength: t.max ?? 12, required: true, scadVar: t.variable });
+  }
+  const fresh = (f.fijos ?? []).filter((x) => x.length === 2);
+  const kept = scadFixedPairs(cz).filter((p) => !fresh.some((x) => x[0] === p[0]));
+  cz.scadFixed = [...kept, ...fresh].map((p) => `${p[0]}=${p[1]}`).join('\n');
+  cz.overlayTextVar = f.textoNombre ?? '';
+  cz.overlayFontVar = f.tipografia ?? '';
+  cz.overlaySlot = f.textoColor ?? -1;
+  return `${f.opciones.length} listas, ${photos} fotos y ${f.textos.length} textos.`;
+}
+
+/** Una pieza de color por cada material del producto. */
+export function suggestedSlots(p: Product): ColorSlot[] {
+  const out: ColorSlot[] = [];
+  const seen = new Set<string>();
+  for (const part of allParts(p)) {
+    const job = catalogue().jobs.find((j) => j.id === part.jobID);
+    for (const m of ((job?.materials ?? []) as unknown) as Record<string, any>[]) {
+      const key = String(m.id ?? '');
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const f = catalogue().filaments.find((x) => x.id === m.filamentID);
+      const s = newSlot();
+      s.materialKey = key;
+      const label = String(m.part ?? '').trim();
+      s.name = label || `Color ${out.length + 1}`;
+      s.fixedFilamentID = f?.id ?? null;
+      s.defaultFilamentID = f?.id ?? null;
+      s.filamentIDs = f ? [f.id] : [];
+      s.previewHex = normalizeHex(String(m.sourceHex || m.colorHex || f?.colorHex || '#CCCCCC'));
+      out.push(s);
+    }
+  }
+  return out;
 }

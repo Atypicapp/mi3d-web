@@ -5,6 +5,7 @@ import { allParts, newProduct, productName, productOf, unitPriceFor, volumeUnit,
 import { isLoaded, list, remove, save } from '../store';
 import { eur, h, norm, num, toNum } from '../ui';
 import { imageEl } from '../files';
+import { customizationOf, customizationSummary } from '../custom';
 
 export function productsView(): HTMLElement {
   const all = list('product').map((d) => productOf(d.data as Partial<Product>));
@@ -236,6 +237,12 @@ export function productEditorView(id: string): HTMLElement {
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Precio de venta (€ con IVA)'), priceInput)
     ),
     info,
+    stored
+      ? h('div', { class: 'card' },
+          h('h3', {}, 'Personalización'),
+          h('p', { class: 'muted' }, customizationOf(p).enabled ? customizationSummary(p) || 'Activada.' : 'Sin personalización: se vende tal cual.'),
+          h('a', { class: 'btn', href: `#/inventario/personalizar/${p.id}` }, customizationOf(p).enabled ? 'Editar personalización' : 'Personalizar este producto'))
+      : null,
     (p.parts ?? []).length
       ? h('p', { class: 'muted' }, `Este producto está formado por ${p.parts.length} pieza(s) de otros cálculos; entran en el coste. Su edición llegará más adelante.`)
       : null,
