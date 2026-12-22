@@ -23,6 +23,7 @@ export const MORE_GROUPS: { title: string; links: NavLink[] }[] = [
       { href: '#/mas/catalogos', icon: 'catalogos', title: 'Catálogos', sub: 'Páginas de pedido para tus clientes' },
       { href: '#/mas/ofertas', icon: 'ofertas', title: 'Ofertas', sub: 'Black Friday, rebajas, Navidad…' },
       { href: '#/mas/web', icon: 'web', title: 'Web y publicación', sub: 'Dónde se publican los catálogos' },
+      { href: '#/mas/publicaciones', icon: 'publicaciones', title: 'Publicaciones', sub: 'Instagram y TikTok con calendario' },
       { href: '#/mas/clientes', icon: 'clientes', title: 'Clientes', sub: 'Contactos y seguimiento' },
       { href: '#/mas/mensajes', icon: 'mensajes', title: 'Mensajes rápidos', sub: 'Plantillas para WhatsApp e Instagram' }
     ]

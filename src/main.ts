@@ -16,6 +16,7 @@ import { clientsView, filamentsView, printersView, suppliesView } from './views/
 import { settings } from './data';
 import { messagesView } from './views/messages';
 import { studiosView } from './views/studios';
+import { postEditorView, postsView } from './views/social';
 import { applyStudioColor, currentStudioEntry, hasSeveralStudios, loadStudios } from './studios';
 import { jobEditorView, jobsView } from './views/jobs';
 import { loginView } from './views/login';
@@ -87,6 +88,7 @@ function view(tab: string, sub: string, third: string): HTMLElement {
     case 'mas':
       if (sub === 'clientes') return clientsView();
       if (sub === 'mensajes') return messagesView();
+      if (sub === 'publicaciones') return third ? postEditorView(third) : postsView();
       if (sub === 'estudios') return studiosView();
       if (sub === 'cola') return queueView();
       if (sub === 'gastos') return expensesView();
