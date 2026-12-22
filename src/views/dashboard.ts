@@ -2,6 +2,7 @@ import { catalogue } from '../data';
 import { compute } from '../engine';
 import { expenseOf, intervalOf, ordersFrom, periodTitle, summarize, isPurchase } from '../finance';
 import { iconEl } from '../icons';
+import { needingFollowUp } from '../crm';
 import { clientName, clientOf, costPerGram, filamentName, isLowStock, label, supplyName, totalGrams } from '../models';
 import { printQueue } from '../queue';
 import { ORDER_STATUSES, documentNumber, fmtDate, isOpenStatus, totals, type Order } from '../sales';
@@ -25,6 +26,7 @@ export function dashboardView(): HTMLElement {
   const expenses = list('expense').map((d) => expenseOf(d.data));
 
   const now = new Date();
+  const followUps = needingFollowUp(clients);
   const iv = intervalOf('month', now);
   const month = summarize(orders, expenses, iv);
   const open = orders.filter((o) => isOpenStatus(o.status));
@@ -98,6 +100,13 @@ export function dashboardView(): HTMLElement {
                 h('span', { class: 'row-main' }, h('strong', {}, e.title), h('small', {}, `${e.orderLabel} · placa ${e.printNumber} de ${e.printsInLine}`)),
                 h('span', { class: 'row-side' }, duration(e.minutes))))
           : [empty('No hay impresiones pendientes.')])),
+      followUps.length
+        ? panel('Contactar con', ['#/mas/clientes', 'Clientes'],
+            ...followUps.slice(0, 5).map((c) =>
+              h('a', { class: 'row compact', href: `#/mas/clientes/${c.id}` },
+                h('span', { class: 'row-main' }, h('strong', {}, clientName(c)), h('small', {}, c.phone || c.email)),
+                h('span', { class: 'row-side warn' }, fmtDate(c.nextFollowUp)))))
+        : null,
       panel('Reponer pronto', ['#/inventario', 'Inventario'],
         ...(low.length || lowSupplies.length
           ? [

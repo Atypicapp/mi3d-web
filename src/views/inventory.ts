@@ -1,17 +1,13 @@
 import {
-  CLIENT_SOURCES,
   FILAMENT_FINISHES,
   FILAMENT_TYPES,
   SUPPLY_CATEGORIES,
   SUPPLY_KINDS,
-  clientName,
-  clientOf,
   costPerGram,
   filamentName,
   filamentOf,
   isLowStock,
   label,
-  newClient,
   newFilament,
   newPrinter,
   newSupply,
@@ -21,7 +17,6 @@ import {
   supplyOf,
   supplyUnitCost,
   totalGrams,
-  type Client,
   type Filament,
   type Printer,
   type Supply
@@ -144,39 +139,6 @@ export function suppliesView(): HTMLElement {
       subtitle: `${label(SUPPLY_CATEGORIES, s.category)} · ${eur(supplyUnitCost(s))}/${s.unit || 'ud'}`,
       side: `${num(s.stock, 1)} ${s.unit || 'ud'}`,
       warn: s.lowStockThreshold > 0 && s.stock <= s.lowStockThreshold
-    })
-  });
-}
-
-export function clientsView(): HTMLElement {
-  return crudView<Client>({
-    kind: 'client',
-    title: 'Clientes',
-    singular: 'cliente',
-    empty: 'Aún no hay clientes.',
-    newItem: newClient,
-    of: clientOf,
-    hasArchive: true,
-    sort: (a, b) => clientName(a).localeCompare(clientName(b), 'es'),
-    searchText: (c) => `${c.name} ${c.company} ${c.email} ${c.phone} ${c.taxID} ${c.address} ${c.instagram} ${c.tiktok}`,
-    fields: [
-      { key: 'name', label: 'Nombre' },
-      { key: 'company', label: 'Empresa' },
-      { key: 'taxID', label: 'NIF / CIF' },
-      { key: 'email', label: 'Correo' },
-      { key: 'phone', label: 'Teléfono' },
-      { key: 'address', label: 'Dirección' },
-      { key: 'instagram', label: 'Instagram' },
-      { key: 'tiktok', label: 'TikTok' },
-      { key: 'source', label: 'Cómo nos conoció', type: 'select', choices: CLIENT_SOURCES },
-      { key: 'tags', label: 'Etiquetas (separadas por comas)', type: 'tags' },
-      { key: 'notes', label: 'Notas', type: 'textarea' },
-      { key: 'archived', label: 'Archivado', type: 'checkbox' }
-    ],
-    row: (c) => ({
-      leading: h('span', { class: 'swatch printer' }, (clientName(c)[0] ?? '?').toUpperCase()),
-      title: clientName(c),
-      subtitle: [c.company && c.name ? c.company : '', c.phone || c.email].filter(Boolean).join(' · ')
     })
   });
 }

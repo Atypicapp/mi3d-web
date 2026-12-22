@@ -9,10 +9,11 @@ import { getSyncState, isLoaded, onChange, pendingCount, start } from './store';
 import { toast } from './toast';
 import { supabase } from './supabase';
 import { h, lock } from './ui';
+import { clientView, clientsView } from './views/clients';
 import { dashboardView } from './views/dashboard';
 import { docView } from './views/docs';
 import { expensesView, summaryView } from './views/finance';
-import { clientsView, filamentsView, printersView, suppliesView } from './views/inventory';
+import { filamentsView, printersView, suppliesView } from './views/inventory';
 import { settings } from './data';
 import { messagesView } from './views/messages';
 import { studiosView } from './views/studios';
@@ -86,7 +87,7 @@ function view(tab: string, sub: string, third: string): HTMLElement {
       if (sub === 'suministros') return h('div', {}, segmented('suministros'), suppliesView());
       return h('div', {}, segmented('filamentos'), filamentsView());
     case 'mas':
-      if (sub === 'clientes') return clientsView();
+      if (sub === 'clientes') return third ? clientView(third) : clientsView();
       if (sub === 'mensajes') return messagesView();
       if (sub === 'publicaciones') return third ? postEditorView(third) : postsView();
       if (sub === 'estudios') return studiosView();

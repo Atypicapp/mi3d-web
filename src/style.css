@@ -442,3 +442,17 @@ input[type='date'], input[type='datetime-local'] { min-width: 0; max-width: 100%
 .post-del { border: 0; background: none; color: var(--danger); font-size: 11px; cursor: pointer; }
 .post-preview { display: flex; justify-content: center; }
 .post-preview img { max-width: 240px; max-height: 340px; border-radius: 10px; box-shadow: var(--glass-shadow); }
+
+/* CRM de clientes */
+.stage { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 8px; color: var(--c, #777); background: color-mix(in srgb, var(--c, #777) 16%, transparent); }
+.stage-prospect { --c: #2f7fd6; }
+.stage-customer { --c: #2e9e5b; }
+.stage-recurring { --c: #8a4fd0; }
+.stage-inactive { --c: #d9822b; }
+.client-tools { flex-wrap: wrap; }
+.client-tools .search { flex: 1 1 100%; }
+.client-tools select { flex: 1 1 140px; min-width: 0; }
+.client-data p { margin: 6px 0; white-space: pre-line; overflow-wrap: anywhere; }
+.note { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); margin-top: 8px; }
+.note p { margin: 0 0 2px; white-space: pre-line; overflow-wrap: anywhere; }
+.note > div { min-width: 0; }
