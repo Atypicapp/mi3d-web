@@ -13,6 +13,7 @@ import { dashboardView } from './views/dashboard';
 import { docView } from './views/docs';
 import { expensesView, summaryView } from './views/finance';
 import { clientsView, filamentsView, printersView, suppliesView } from './views/inventory';
+import { messagesView } from './views/messages';
 import { jobEditorView, jobsView } from './views/jobs';
 import { loginView } from './views/login';
 import { importView, moreView, settingsView } from './views/more';
@@ -82,6 +83,7 @@ function view(tab: string, sub: string, third: string): HTMLElement {
       return h('div', {}, segmented('filamentos'), filamentsView());
     case 'mas':
       if (sub === 'clientes') return clientsView();
+      if (sub === 'mensajes') return messagesView();
       if (sub === 'cola') return queueView();
       if (sub === 'gastos') return expensesView();
       if (sub === 'resumen') return summaryView();

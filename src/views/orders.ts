@@ -1,4 +1,5 @@
 import { catalogue, settings } from '../data';
+import { sendToClientCard } from './messages';
 import { compute, productCost } from '../engine';
 import { clientName, clientOf, label, nowIso, uuid } from '../models';
 import { applyInvOps, changeStatus, saveOrder, type InvOps } from '../orderops';
@@ -423,6 +424,8 @@ export function orderEditorView(id: string): HTMLElement {
     paymentsBox,
     h('h3', {}, 'Envío'),
     h('div', { class: 'card form' }, text('Transportista', () => o.carrier, (v) => (o.carrier = v)), text('Nº de seguimiento', () => o.trackingNumber, (v) => (o.trackingNumber = v)), text('Enlace de seguimiento', () => o.trackingURL, (v) => (o.trackingURL = v), 'url')),
+    stored ? h('h3', {}, 'Enviar al cliente') : null,
+    stored ? sendToClientCard(() => o, () => clients.find((c) => c.id === o.clientID) ?? null) : null,
     h('h3', {}, 'Archivos para imprimir'),
     filesBox,
     h('h3', {}, 'Notas'),
