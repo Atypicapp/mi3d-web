@@ -5,6 +5,7 @@ import { allParts, newProduct, productName, productOf, unitPriceFor, volumeUnit,
 import { isLoaded, list, remove, save } from '../store';
 import { eur, h, norm, num, toNum } from '../ui';
 import { imageEl } from '../files';
+import { assemblySection } from './assembly';
 import { mediaGallery } from './gallery';
 import { customizationOf, customizationSummary } from '../custom';
 
@@ -146,6 +147,7 @@ export function productEditorView(id: string): HTMLElement {
       onchange: (e: Event) => {
         p.jobID = (e.target as HTMLSelectElement).value || null;
         paintInfo();
+        assembly.recolor();
       }
     },
     h('option', { value: '' }, '— Sin cálculo —'),
@@ -209,6 +211,7 @@ export function productEditorView(id: string): HTMLElement {
       : 'Sin precios por cantidad.';
   };
 
+  const assembly = assemblySection(p);
   paintInfo();
   paintTiers();
 
@@ -275,6 +278,8 @@ export function productEditorView(id: string): HTMLElement {
           h('p', { class: 'muted' }, customizationOf(p).enabled ? customizationSummary(p) || 'Activada.' : 'Sin personalización: se vende tal cual.'),
           h('a', { class: 'btn', href: `#/inventario/personalizar/${p.id}` }, customizationOf(p).enabled ? 'Editar personalización' : 'Personalizar este producto'))
       : null,
+    h('h3', {}, 'Montaje 3D'),
+    assembly.el,
     h('h3', {}, 'Piezas del producto'),
     partsBox,
     h('h3', {}, 'Precios por cantidad'),

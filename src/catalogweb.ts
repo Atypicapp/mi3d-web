@@ -132,7 +132,10 @@ function scriptTag(catTitle: string, cz: Record<string, WebCz> = {}, ph: Record<
   return `(function(){var CFG=${json};\n${CART_JS_FULL}\n})();`;
 }
 
-function page(title: string, accent: string, body: string, script: string): string {
+// El visor 3D de la página carga Three.js desde jsDelivr, igual que en la app de iPhone.
+const THREE_MAP = '<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>';
+
+function page(title: string, accent: string, body: string, script: string, head = ''): string {
   return `<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -140,7 +143,7 @@ function page(title: string, accent: string, body: string, script: string): stri
 <meta name="theme-color" content="${esc(accent)}">
 <title>${esc(title)}</title>
 <style>${css(accent)}
-${EXTRA_CSS}</style></head>
+${EXTRA_CSS}</style>${head}</head>
 <body><main>
 ${body}
 </main>
@@ -209,9 +212,11 @@ export async function catalogHTML(c: Catalog, assets: WebAssets, hasSite: boolea
         body += `<span class="vol"><span class="vt">${esc(e.volumeText)}</span>${shared ? `<br>Se suma con otros modelos «${esc(e.group)}»` : ''}</span>`;
       }
       if (cfg) {
-        body += '<span class="badge">Personalizable</span>';
+        const has3D = !!cfg.model;
+        const viewOnly = !!cfg.view;
+        body += `<span class="badge">${viewOnly ? 'Vista 3D' : has3D ? 'Personalizable · 3D' : 'Personalizable'}</span>`;
         body += `<div class="bottom"><div class="mini">${miniSwatches(cfg, esc)}</div>`;
-        if (c.orderForm) body += '<button type="button" class="btn cz-open">Personalizar</button><p class="incart" hidden></p>';
+        if (c.orderForm) body += `<button type="button" class="btn cz-open">${viewOnly ? 'Ver en 3D y pedir' : 'Personalizar'}</button><p class="incart" hidden></p>`;
         body += '</div>';
       } else if (c.orderForm) {
         body +=
@@ -229,7 +234,8 @@ export async function catalogHTML(c: Catalog, assets: WebAssets, hasSite: boolea
     if (Object.keys(custom).length) body += SHEET_HTML;
   }
   if (c.orderForm || promos.length) script = scriptTag(catalogTitle(c), c.orderForm ? custom : {}, {});
-  return page(catalogTitle(c) + (s.studioName ? ` · ${s.studioName}` : ''), accentOf(), body, script);
+  const uses3D = c.orderForm && Object.values(custom).some((x) => x.model);
+  return page(catalogTitle(c) + (s.studioName ? ` · ${s.studioName}` : ''), accentOf(), body, script, uses3D ? THREE_MAP : '');
 }
 
 /** Portada del estudio con todos los catálogos publicados. */

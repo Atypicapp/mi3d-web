@@ -1,3 +1,4 @@
+import type { ProductAssembly } from './assembly';
 import type { MediaItem } from './media';
 import { nowIso, uuid, type JobComponent, type Opt, type StudioSettings } from './models';
 
@@ -28,6 +29,7 @@ export interface Product {
   location: string;
   photo?: string | null;
   media: MediaItem[];
+  assembly?: ProductAssembly | null;
   origin: string;
   designer: string;
   sourceURL: string;

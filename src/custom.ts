@@ -1,6 +1,7 @@
 import { catalogue } from './data';
 import { filamentName, type Filament } from './models';
 import { list } from './store';
+import { assemblyColors } from './assembly';
 import { fileBlob, uploadBlob } from './files';
 import { uuid } from './models';
 import { allParts } from './sales';
@@ -201,10 +202,27 @@ async function previewSrc(ref: string | null | undefined, assets: WebAssets): Pr
 
 export type WebCz = Record<string, any>;
 
+/** Montaje 3D para la web: el archivo «.i3dm» y, por cada color, la pieza personalizable a la que va. */
+async function webModel(p: Product, cz: ProductCustomization, assets: WebAssets): Promise<{ url: string; groups: { slot: string; hex: string }[] } | null> {
+  const a = p.assembly;
+  if (!a?.meshFile.startsWith('@file:')) return null;
+  const blob = await fileBlob(a.meshFile);
+  // Mejor no publicar que publicar la página sin el 3D que ya tenía.
+  if (!blob) throw new Error(`No se ha podido descargar el montaje 3D de «${p.name}».`);
+  const colors = assemblyColors(p, a);
+  return {
+    url: await assets.add(new Uint8Array(await blob.arrayBuffer()), 'i3dm'),
+    groups: a.groups.map((g, i) => ({ slot: (cz.enabled && g.materialKey && cz.slots.find((s) => s.materialKey === g.materialKey)?.id) || '', hex: colors[i] }))
+  };
+}
+
 /** Equivalente a `Store.webCustomization`: null si el producto no es personalizable. */
 export async function webCustomization(p: Product, assets: WebAssets): Promise<WebCz | null> {
-  const cz = customizationOf(p);
-  if (!cz.enabled) return null;
+  let cz = customizationOf(p);
+  const model = await webModel(p, cz, assets);
+  if (!cz.enabled && !model) return null;
+  // Sin personalización pero con montaje: solo para verlo en 3D y pedir.
+  if (!cz.enabled) cz = { ...cz, slots: [], texts: [], combos: [], options: [], askNotes: true };
   const slots: WebCz[] = [];
   const valid = new Set<string>();
   for (const s of cz.slots) {
@@ -260,8 +278,9 @@ export async function webCustomization(p: Product, assets: WebAssets): Promise<W
     }
     opts.push({ id: o.id, label: optionName(o), scad: trim(o.scadVar), def: def.id, choices });
   }
-  if (!slots.length && !texts.length && !opts.length) return null;
-  const out: WebCz = { slots, combos, mode: combos.length ? cz.comboMode === 'combosOnly' ? 'combos' : cz.comboMode === 'both' ? 'both' : 'free' : 'free', texts, notes: cz.askNotes, view: false, opts };
+  if (!slots.length && !texts.length && !opts.length && !model) return null;
+  const out: WebCz = { slots, combos, mode: combos.length ? cz.comboMode === 'combosOnly' ? 'combos' : cz.comboMode === 'both' ? 'both' : 'free' : 'free', texts, notes: cz.askNotes, view: !customizationOf(p).enabled, opts };
+  if (model) out.model = { url: model.url, groups: model.groups.map((g) => ({ slot: valid.has(g.slot) ? g.slot : '', hex: g.hex })) };
   const tv = trim(cz.overlayTextVar);
   const text = tv ? cz.texts.find((t) => trim(t.scadVar) === tv) : undefined;
   if (text) {
