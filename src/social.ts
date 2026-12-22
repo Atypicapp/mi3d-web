@@ -1,6 +1,7 @@
 import { cleanHandle } from './catalogs';
 import { catalogue, settings } from './data';
 import { fileBlob } from './files';
+import type { MediaItem } from './media';
 import {
   FILAMENT_FINISHES,
   FILAMENT_TYPES,
@@ -37,13 +38,7 @@ export const FORMATS: { value: Format; label: string; w: number; h: number }[] =
   { value: 'story', label: 'Historia / TikTok 9:16', w: 1080, h: 1920 }
 ];
 
-export interface MediaItem {
-  id: string;
-  fileName: string; // en la web, referencia «@file:» a Storage
-  thumbName: string;
-  isVideo: boolean;
-  createdAt: string;
-}
+export type { MediaItem };
 
 export interface SocialPost {
   id: string;
@@ -315,6 +310,9 @@ export function postSources(post: SocialPost): PostSource[] {
   const out: PostSource[] = [];
   const main = productImage(p);
   if (main && p && post.productMediaIDs.includes(p.id)) out.push({ key: p.id, ref: main, isVideo: false });
+  for (const m of p?.media ?? []) {
+    if (m.fileName !== main && post.productMediaIDs.includes(m.id) && m.fileName.startsWith('@file:')) out.push({ key: m.id, ref: m.fileName, isVideo: m.isVideo });
+  }
   for (const m of post.media) if (m.fileName.startsWith('@file:')) out.push({ key: m.id, ref: m.fileName, isVideo: m.isVideo });
   return out;
 }

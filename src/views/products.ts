@@ -5,6 +5,7 @@ import { allParts, newProduct, productName, productOf, unitPriceFor, volumeUnit,
 import { isLoaded, list, remove, save } from '../store';
 import { eur, h, norm, num, toNum } from '../ui';
 import { imageEl } from '../files';
+import { mediaGallery } from './gallery';
 import { customizationOf, customizationSummary } from '../custom';
 
 export function productsView(): HTMLElement {
@@ -250,6 +251,14 @@ export function productEditorView(id: string): HTMLElement {
     { 'data-editor': '1' },
     h('header', { class: 'page-head' }, h('a', { class: 'btn', href: back }, '‹ Productos'), h('div', { class: 'head-actions' }, ...actions)),
     h('h1', { class: 'solo' }, stored ? productName(p) : 'Nuevo producto'),
+    h('h3', {}, 'Fotos y vídeos'),
+    mediaGallery({
+      folder: `products/${p.id}`,
+      get: () => p.media ?? [],
+      set: (media) => (p.media = media),
+      main: () => p.photo,
+      setMain: (ref) => (p.photo = ref)
+    }),
     h(
       'div',
       { class: 'card form' },

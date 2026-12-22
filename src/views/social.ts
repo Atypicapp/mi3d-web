@@ -153,10 +153,22 @@ export function postEditorView(id: string): HTMLElement {
       const on = post.productMediaIDs.includes(p.id);
       items.push(
         h('button', { class: on ? 'post-pick on' : 'post-pick', type: 'button', title: 'Foto del producto', onclick: () => {
-          post.productMediaIDs = on ? [] : [p.id];
+          post.productMediaIDs = on ? post.productMediaIDs.filter((x) => x !== p.id) : [...post.productMediaIDs, p.id];
           paintMedia();
           void prepare();
         } }, imageEl(main), h('span', {}, on ? '✓ Producto' : 'Producto'))
+      );
+    }
+    for (const m of p?.media ?? []) {
+      if (m.fileName === main) continue;
+      const on = post.productMediaIDs.includes(m.id);
+      const small = m.thumbName || (m.isVideo ? '' : m.fileName);
+      items.push(
+        h('button', { class: on ? 'post-pick on' : 'post-pick', type: 'button', onclick: () => {
+          post.productMediaIDs = on ? post.productMediaIDs.filter((x) => x !== m.id) : [...post.productMediaIDs, m.id];
+          paintMedia();
+          void prepare();
+        } }, small ? imageEl(small) : h('span', { class: 'post-video' }, '▶︎'), h('span', {}, on ? '✓ Galería' : 'Galería'))
       );
     }
     for (const m of post.media) {
@@ -322,7 +334,7 @@ export function postEditorView(id: string): HTMLElement {
       select('Producto', [{ value: '', label: 'Ninguno' }, ...products.map((p) => ({ value: p.id, label: [productName(p), p.variant].filter(Boolean).join(' · ') }))], post.productID ?? '', (v) => {
         post.productID = v || null;
         const p = productByID(v);
-        post.productMediaIDs = p ? [p.id] : [];
+        post.productMediaIDs = p ? [p.id, ...p.media.map((m) => m.id)] : [];
         if (p?.jobID) post.jobID = p.jobID;
         paintJob();
         paintMedia();

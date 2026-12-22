@@ -1,3 +1,4 @@
+import type { MediaItem } from './media';
 import { nowIso, uuid, type JobComponent, type Opt, type StudioSettings } from './models';
 
 // Productos, pedidos y documentos: mismos nombres de campo que la app de iPhone.
@@ -26,7 +27,7 @@ export interface Product {
   lowStockThreshold: number;
   location: string;
   photo?: string | null;
-  media: unknown[];
+  media: MediaItem[];
   origin: string;
   designer: string;
   sourceURL: string;
