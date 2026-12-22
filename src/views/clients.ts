@@ -1,4 +1,5 @@
-import { NOTE_KINDS, STAGES, allClients, followUpCalendar, followUpDue, needingFollowUp, statsFor, type ClientNote, type ClientStats } from '../crm';
+import { NOTE_KINDS, STAGES, allClients, followUpCalendar, followUpDue, instagramHandle, needingFollowUp, statsFor, type ClientNote, type ClientStats } from '../crm';
+import { duplicateGroups, duplicateMatches, mergeClients, mergedClient } from '../duplicates';
 import { whatsappNumber, whatsappUrl } from '../messages';
 import { CLIENT_SOURCES, clientName, label, newClient, nowIso, uuid, type Client } from '../models';
 import { documentNumber, fmtDate, orderOf, totals, ORDER_STATUSES, type Order } from '../sales';
@@ -35,6 +36,15 @@ function edit(c: Client, isNew: boolean, done?: () => void): void {
     initial: c,
     onSave: async (v) => {
       v.tags = v.tags.map((t) => t.toLowerCase().replace(/^#/, ''));
+      if (isNew) {
+        const match = duplicateMatches(v)[0];
+        if (match && confirm(`Ya tienes a «${clientName(match.client)}» (${match.reason}).\n\nAceptar: completar esa ficha, sin duplicarla.\nCancelar: crear una ficha nueva.`)) {
+          const merged = mergedClient(match.client, v);
+          await persist(merged);
+          location.hash = `#/mas/clientes/${merged.id}`;
+          return;
+        }
+      }
       await persist(v);
       if (isNew) location.hash = `#/mas/clientes/${v.id}`;
       else done?.();
@@ -106,11 +116,13 @@ export function clientsView(): HTMLElement {
 
   const stat = (value: number, text: string) => h('div', { class: 'stat' }, h('small', {}, text), h('strong', {}, String(value)));
   paint();
+  const dups = duplicateGroups(every).length;
   return h('section', {},
     h('header', { class: 'page-head' }, h('h1', {}, 'Clientes'), h('button', { class: 'btn primary', type: 'button', onclick: () => edit(newClient(), true) }, 'Añadir')),
     active.length
       ? h('div', { class: 'stats' }, stat(active.length, 'Clientes'), stat(buyers, 'Han comprado'), stat(active.length - buyers, 'Sin compras'), stat(needingFollowUp(active).length, 'Seguimientos'))
       : null,
+    dups ? h('a', { class: 'row dup-link', href: '#/mas/clientes/duplicados' }, h('span', { class: 'row-main' }, h('strong', {}, `Posibles duplicados (${dups})`), h('small', {}, 'Revisar y unir fichas'))) : null,
     h('div', { class: 'toolbar client-tools' },
       h('input', { type: 'search', class: 'search', placeholder: 'Buscar cliente o etiqueta…', oninput: (e: Event) => { q = norm((e.target as HTMLInputElement).value); paint(); } }),
       select<Filter>(filter, [['all', 'Todos'], ['noPurchase', 'Sin compras'], ['buyers', 'Han comprado'], ['recurring', 'Recurrentes'], ['inactive', 'Inactivos'], ['followUp', 'Seguimiento pendiente'], ['archived', 'Archivados']], (v) => (filter = v)),
@@ -133,7 +145,7 @@ export function clientView(id: string): HTMLElement {
     const cfg = settings();
     const line = (k: string, v: string) => h('div', { class: 'line' }, h('span', {}, k), h('strong', {}, v));
     const action = (href: string, text: string, external = false) => h('a', { class: 'btn', href, ...(external ? { target: '_blank', rel: 'noopener' } : {}) }, text);
-    const handle = c.instagram.trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/\/.*$/, '');
+    const handle = instagramHandle(c.instagram);
     const contact = [
       whatsappNumber(c.phone) ? action(whatsappUrl(c.phone, ''), 'WhatsApp', true) : null,
       c.phone ? action(`tel:${c.phone.replace(/\s/g, '')}`, 'Llamar') : null,
@@ -173,12 +185,17 @@ export function clientView(id: string): HTMLElement {
     };
 
     const mine = orders().filter((o) => o.clientID === c.id).sort((a, b) => Date.parse(b.quoteDate) - Date.parse(a.quoteDate));
+    const matches = duplicateMatches(c);
     const data = [c.company && c.name ? c.company : '', c.taxID, c.phone, c.email, c.address, c.source !== 'unknown' ? `Nos conoció por: ${label(CLIENT_SOURCES, c.source)}` : '', c.tags.map((t) => `#${t}`).join(' '), c.notes].filter(Boolean);
 
     const nodes: (HTMLElement | null)[] = [
       h('div', { class: 'page-head' }, back, h('button', { class: 'btn primary', type: 'button', onclick: () => edit(c, false, paint) }, 'Editar')),
       h('h1', {}, clientName(c)),
       h('p', { class: 'muted' }, chip(s), ` ${STAGES[s.stage].hint}`),
+      matches.length
+        ? h('a', { class: 'row dup-link', href: '#/mas/clientes/duplicados' },
+            h('span', { class: 'row-main' }, h('strong', {}, '¿Ficha duplicada?'), h('small', {}, matches.map((m) => `${clientName(m.client)} (${m.reason})`).join(' · '))))
+        : null,
       contact.length ? h('div', { class: 'quick-row' }, ...contact) : null,
       data.length ? h('div', { class: 'card client-data' }, ...data.map((d) => h('p', {}, d))) : null,
       h('h2', { class: 'section-title' }, 'Resumen'),
@@ -228,6 +245,49 @@ export function clientView(id: string): HTMLElement {
     root.replaceChildren(...nodes.filter((n): n is HTMLElement => n !== null));
   };
 
+  paint();
+  return root;
+}
+
+export function duplicatesView(): HTMLElement {
+  const root = h('section', { 'data-editor': true });
+  const paint = () => {
+    const groups = duplicateGroups();
+    const os = orders();
+    const nodes: HTMLElement[] = [
+      h('div', { class: 'page-head' }, h('a', { class: 'btn', href: '#/mas/clientes' }, '‹ Clientes')),
+      h('h1', {}, 'Posibles duplicados'),
+      h('p', { class: 'muted' }, groups.length
+        ? 'Marca la ficha que se queda y pulsa «Unir». Los pedidos, notas, etiquetas e historial de las otras pasan a ella, y los datos que le falten se completan.'
+        : 'No hay clientes con el mismo teléfono, correo, Instagram, TikTok o nombre completo.')
+    ];
+    groups.forEach((group, i) => {
+      // Por defecto se queda la ficha con más pedidos.
+      const stats = new Map(group.map((c) => [c.id, statsFor(c.id, os)]));
+      let keep = [...group].sort((a, b) => stats.get(b.id)!.orders - stats.get(a.id)!.orders)[0].id;
+      const merge = h('button', { class: 'btn primary block', type: 'button' }, 'Unir en una sola ficha');
+      merge.addEventListener('click', async () => {
+        let target = group.find((c) => c.id === keep)!;
+        const others = group.filter((c) => c.id !== keep);
+        if (!confirm(`Se quedará «${clientName(target)}» y se borrará(n): ${others.map(clientName).join(', ')}. No se puede deshacer.`)) return;
+        merge.setAttribute('disabled', '');
+        for (const other of others) target = await mergeClients(target, other);
+        paint();
+      });
+      nodes.push(h('div', { class: 'card dup-group' },
+        ...group.map((c) => {
+          const s = stats.get(c.id)!;
+          return h('label', { class: 'dup-item' },
+            h('input', { type: 'radio', name: `dup${i}`, checked: c.id === keep, onchange: () => (keep = c.id) }),
+            h('span', {},
+              h('strong', {}, clientName(c)),
+              h('small', {}, [c.phone, c.email, c.instagram ? `@${instagramHandle(c.instagram)}` : ''].filter(Boolean).join(' · ')),
+              h('small', { class: 'muted' }, `${s.orders} pedido(s) · ${eur(s.spent)} comprado`)));
+        }),
+        merge));
+    });
+    root.replaceChildren(...nodes);
+  };
   paint();
   return root;
 }

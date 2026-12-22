@@ -60,6 +60,10 @@ export function statsFor(clientID: string, orders: Order[], now = new Date()): C
 
 export const allClients = (): Client[] => list('client').map((d) => clientOf(d.data as Partial<Client>));
 
+/** «@ana», «instagram.com/ana/» → «ana». */
+export const instagramHandle = (s: string): string =>
+  s.trim().replace(/^https?:\/\/(www\.)?(instagram|tiktok)\.com\//, '').replace(/^@/, '').replace(/[/?].*$/, '');
+
 /** Fecha de seguimiento que ya toca (hoy o antes). */
 export function followUpDue(c: Client, now = new Date()): boolean {
   if (!c.nextFollowUp || c.archived) return false;

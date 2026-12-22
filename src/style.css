@@ -456,3 +456,9 @@ input[type='date'], input[type='datetime-local'] { min-width: 0; max-width: 100%
 .note { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); margin-top: 8px; }
 .note p { margin: 0 0 2px; white-space: pre-line; overflow-wrap: anywhere; }
 .note > div { min-width: 0; }
+
+.dup-link { margin-bottom: 12px; border-color: color-mix(in srgb, #d9822b 55%, var(--line)); }
+.dup-group { margin-bottom: 12px; }
+.dup-item { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); margin-bottom: 4px; cursor: pointer; }
+.dup-item input { width: 20px; height: 20px; flex: 0 0 auto; }
+.dup-item > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
