@@ -13,7 +13,10 @@ import { dashboardView } from './views/dashboard';
 import { docView } from './views/docs';
 import { expensesView, summaryView } from './views/finance';
 import { clientsView, filamentsView, printersView, suppliesView } from './views/inventory';
+import { settings } from './data';
 import { messagesView } from './views/messages';
+import { studiosView } from './views/studios';
+import { applyStudioColor, currentStudioEntry, hasSeveralStudios, loadStudios } from './studios';
 import { jobEditorView, jobsView } from './views/jobs';
 import { loginView } from './views/login';
 import { importView, moreView, settingsView } from './views/more';
@@ -84,6 +87,7 @@ function view(tab: string, sub: string, third: string): HTMLElement {
     case 'mas':
       if (sub === 'clientes') return clientsView();
       if (sub === 'mensajes') return messagesView();
+      if (sub === 'estudios') return studiosView();
       if (sub === 'cola') return queueView();
       if (sub === 'gastos') return expensesView();
       if (sub === 'resumen') return summaryView();
@@ -134,7 +138,7 @@ function render(force = false) {
   const nav = h(
     'nav',
     { class: 'tabbar', 'aria-label': 'Navegación principal' },
-    h('div', { class: 'nav-brand' }, h('img', { src: './icons/icon-192.png', alt: '', width: 36, height: 36 }), h('strong', {}, 'Mi3D')),
+    h('div', { class: 'nav-brand' }, h('img', { src: './icons/icon-192.png', alt: '', width: 36, height: 36 }), h('strong', {}, 'Mi3D'), hasSeveralStudios() ? h('a', { class: 'nav-studio', href: '#/mas/estudios', title: 'Cambiar de estudio' }, h('i', { style: `background:${currentStudioEntry().colorHex}` }), currentStudioEntry().name) : null),
     h('div', { class: 'nav-main' }, ...tabs.map((t, i) => tabLink(t, i + 1))),
     h('div', { class: 'nav-more' },
       ...MORE_GROUPS.flatMap((g) => {
@@ -184,7 +188,15 @@ async function boot() {
   signedIn = !!data.session;
   email = data.session?.user.email ?? '';
   render(true);
-  if (signedIn) void start();
+  if (signedIn) {
+    applyStudioColor(currentStudioEntry().colorHex);
+    void start()
+      .then(() => loadStudios())
+      .then(() => {
+        applyStudioColor(settings().tintHex || currentStudioEntry().colorHex);
+        render(true);
+      });
+  }
 }
 
 window.addEventListener('hashchange', () => render());

@@ -1,6 +1,7 @@
 import { settings } from '../data';
 import { SECTIONS, parseBackup, runImport, type BackupInfo } from '../importer';
 import { PROFIT_MODES, ROUNDINGS, SETTINGS_ID, label } from '../models';
+import { currentStudioEntry, wipeLocalStudios } from '../studios';
 import { clearLocal, getSyncState, pendingCount, pull, save } from '../store';
 import { supabase } from '../supabase';
 import { iconEl } from '../icons';
@@ -34,6 +35,7 @@ export function moreView(email: string, onLogout: () => void): HTMLElement {
           if (pending > 0 && !confirm(`Hay ${pending} cambios sin enviar que se perderán. ¿Cerrar sesión igualmente?`)) return;
           await supabase.auth.signOut();
           await clearLocal();
+          wipeLocalStudios();
           onLogout();
         }
       }, 'Cerrar sesión')
@@ -137,6 +139,7 @@ export function importView(): HTMLElement {
   const showPicker = () => {
     box.replaceChildren(
       h('div', { class: 'card' },
+        h('p', {}, h('strong', {}, `Se importará en el estudio «${currentStudioEntry().name}».`), ' Si es otro, cámbialo antes en Más › Estudios.'),
         h('p', {}, 'En el iPhone, abre la app Archivos › iCloud Drive › tu carpeta compartida y busca ',
           h('strong', {}, 'I3D-datos.json'), '. Manténlo pulsado › Compartir › guárdalo donde quieras, o elígelo desde aquí.'),
         h('p', { class: 'muted' }, 'También vale el archivo de «Exportar» de los Ajustes de I3D. Se puede importar más de una vez: lo que ya existe se actualiza, no se duplica.'),

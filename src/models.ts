@@ -1,3 +1,4 @@
+import { settingsId } from './config';
 // Modelos de datos: son EXACTAMENTE los mismos nombres de campo que usa la app de iPhone (I3D),
 // para poder importar su copia de datos sin transformar nada y exportar de vuelta si hiciera falta.
 // Las fechas van en ISO 8601 sin milisegundos ("2026-12-19T10:00:00Z"), como las lee Swift.
@@ -373,7 +374,7 @@ export const DEFAULT_SETTINGS: StudioSettings = {
   documentFooter: 'Este documento no es una factura. La factura oficial se emite por separado.'
 };
 
-export const SETTINGS_ID = 'settings-manono';
+export const SETTINGS_ID = settingsId();
 
 export interface MaterialUse {
   id: string;

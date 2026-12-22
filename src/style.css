@@ -413,3 +413,21 @@ input[type='date'], input[type='datetime-local'] { min-width: 0; max-width: 100%
   .cp-sheet { width: auto; box-shadow: none; border-radius: 0; padding: 36px; }
   .cp-wrap > .no-print { display: none !important; }
 }
+
+/* Estudios */
+.nav-studio { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--muted); text-decoration: none; background: var(--hover); max-width: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nav-studio i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+
+/* Diálogos emergentes (formularios de alta y edición, hojas de envío) */
+.overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); z-index: 50; display: flex; align-items: flex-end; justify-content: center; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+.sheet {
+  background: var(--surface); color: var(--text); width: 100%; max-width: 640px; max-height: 92dvh; overflow-y: auto;
+  border-radius: 20px 20px 0 0; padding: 20px 16px calc(env(safe-area-inset-bottom) + 16px);
+  display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain;
+}
+.sheet h2 { margin: 0 0 4px; font-size: 18px; }
+.sheet-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 8px; }
+@media (min-width: 768px) {
+  .overlay { align-items: center; }
+  .sheet { border-radius: 20px; padding: 24px; box-shadow: var(--glass-shadow); }
+}

@@ -1,6 +1,8 @@
 // Caché local en IndexedDB (cabe mucho más que localStorage). Si el navegador no la deja usar
 // (ventana privada, por ejemplo), la app sigue funcionando en memoria y solo pierde el modo sin conexión.
 
+import { STUDIO, dbNameFor } from './config';
+
 type StoreName = 'docs' | 'queue' | 'meta';
 
 let dbp: Promise<IDBDatabase | null> | null = null;
@@ -9,7 +11,7 @@ function open(): Promise<IDBDatabase | null> {
   if (!dbp) {
     dbp = new Promise((resolve) => {
       try {
-        const req = indexedDB.open('mi3d', 1);
+        const req = indexedDB.open(dbNameFor(STUDIO), 1);
         req.onupgradeneeded = () => {
           const d = req.result;
           d.createObjectStore('docs', { keyPath: 'id' });

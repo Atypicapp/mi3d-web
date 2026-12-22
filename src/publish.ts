@@ -1,3 +1,4 @@
+import { secretId } from './config';
 import { allCatalogs, cleanDomain, pageURL, uniqueSlug, catalogTitle, type Catalog } from './catalogs';
 import { catalogHTML, siteHTML, WebAssets } from './catalogweb';
 import { settings } from './data';
@@ -7,7 +8,7 @@ import { get, save } from './store';
 // La llave de GitHub se guarda solo en un documento privado de Supabase («secret-web»),
 // nunca en el código ni en los ajustes del estudio.
 
-export const SECRET_ID = 'secret-web';
+export const SECRET_ID = secretId();
 const API = 'https://api.github.com';
 
 export class PublishError extends Error {}

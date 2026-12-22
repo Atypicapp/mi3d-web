@@ -6,6 +6,7 @@ import { clientName, clientOf, costPerGram, filamentName, isLowStock, label, sup
 import { printQueue } from '../queue';
 import { ORDER_STATUSES, documentNumber, fmtDate, isOpenStatus, totals, type Order } from '../sales';
 import { list } from '../store';
+import { hasSeveralStudios } from '../studios';
 import { duration, eur, h, num } from '../ui';
 
 const stateLabel = (s: string): string => label(ORDER_STATUSES, s);
@@ -68,7 +69,7 @@ export function dashboardView(): HTMLElement {
     'section',
     { class: 'dash' },
     h('header', { class: 'page-head' },
-      h('div', {}, h('h1', {}, s.studioName || 'Mi3D'), h('p', { class: 'muted dash-date' }, now.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))),
+      h('div', {}, h('h1', {}, s.studioName || 'Mi3D'), h('p', { class: 'muted dash-date' }, now.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }), hasSeveralStudios() ? h('a', { href: '#/mas/estudios', style: 'margin-left:10px' }, 'Cambiar de estudio') : null)),
       h('div', { class: 'quick-row' }, quick('#/pedidos/nuevo', 'plus', 'Nuevo pedido', true), quick('#/calcular/nuevo', 'calcular', 'Nuevo cálculo'), quick('#/mas/cola', 'cola', 'Cola'))),
     noData
       ? h('div', { class: 'card' }, h('h3', {}, 'Primeros pasos'),
