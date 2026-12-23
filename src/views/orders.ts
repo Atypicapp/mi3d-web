@@ -1,5 +1,11 @@
 import { catalogue, settings } from '../data';
-import { sendToClientCard } from './messages';
+import { sendButtons, sendToClientCard } from './messages';
+import { mediaGallery } from './gallery';
+import { fileBlob } from '../files';
+import { logMessage } from '../messages';
+import { CARRIERS, finishedMessage, paymentCalendar, paymentRequestText, shippingMessage, trackingLink } from '../payments';
+import { newPost, savePost } from '../social';
+import { toast } from '../toast';
 import { compute, productCost } from '../engine';
 import { clientName, clientOf, label, nowIso, uuid } from '../models';
 import { applyInvOps, changeStatus, saveOrder, type InvOps } from '../orderops';
@@ -356,7 +362,7 @@ export function orderEditorView(id: string): HTMLElement {
     }
     actions.push(
       h('button', { class: 'btn', type: 'button', onclick: async () => {
-        const copy: Order = { ...structuredClone(o), id: uuid(), number: 0, deliveryNoteNumber: null, proformaNumber: null, status: 'quote', quoteDate: nowIso(), acceptedDate: null, printedDate: null, deliveredDate: null, cancelledDate: null, payments: [], title: `${o.title} (copia)`, createdAt: nowIso() };
+        const copy: Order = { ...structuredClone(o), id: uuid(), number: 0, deliveryNoteNumber: null, proformaNumber: null, status: 'quote', quoteDate: nowIso(), acceptedDate: null, printedDate: null, deliveredDate: null, cancelledDate: null, payments: [], shippedDate: null, paymentReminder: null, finishedPhotos: [], carrier: '', trackingNumber: '', trackingURL: '', title: `${o.title} (copia)`, createdAt: nowIso() };
         await saveOrder(copy);
         location.hash = `#/pedidos/${copy.id}`;
       } }, 'Duplicar'),
@@ -387,6 +393,92 @@ export function orderEditorView(id: string): HTMLElement {
     );
   };
   paintFiles();
+
+  // -- Cobros y envío ------------------------------------------------------------------------
+  const clientNow = () => clients.find((c) => c.id === o.clientID) ?? null;
+  const messageBox = h('div', {});
+  const askBox = h('div', {});
+  const compose = (box: HTMLElement, initial: string, subject: string, logText: string, extra: HTMLElement[] = []) => {
+    const area = h('textarea', { rows: 8 });
+    area.value = initial;
+    box.replaceChildren(h('div', { class: 'card form' },
+      h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Mensaje'), area),
+      ...extra.map((b) => { b.addEventListener('click', () => void sharePhotos(area.value)); return b; }),
+      ...sendButtons({ text: () => area.value, client: clientNow, subject: () => subject, after: async () => { const c = clientNow(); if (c) await logMessage(c, logText); } })));
+  };
+
+  const askButton = h('button', { class: 'btn block', type: 'button', onclick: () => {
+    if (totals(o).pending < 0.005) return toast('No queda nada pendiente de cobro.');
+    compose(askBox, paymentRequestText(o, clientNow()), 'Pago de tu pedido', `Pedido el pago: ${o.title}`.trim());
+  } }, 'Pedir el pago o la señal al cliente');
+  const calendarButton = h('button', { class: 'btn block', type: 'button', onclick: () => {
+    if (!o.paymentReminder) return toast('Elige antes el día del recordatorio.', 'error');
+    const url = URL.createObjectURL(new Blob([paymentCalendar(o, o.title || documentNumber('quote', o, s))], { type: 'text/calendar' }));
+    h('a', { href: url, download: 'recordatorio-cobro.ics' }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  } }, 'Añadir aviso al calendario');
+
+  const trackBox = h('div', {});
+  const paintTracking = () => {
+    const url = trackingLink(o);
+    trackBox.replaceChildren(...(url ? [h('a', { class: 'btn block', href: url, target: '_blank', rel: 'noopener' }, 'Ver seguimiento')] : []));
+  };
+  const carrierOptions = [{ value: '', label: 'Sin indicar' }, ...CARRIERS];
+  if (o.carrier && !CARRIERS.some((c) => c.value === o.carrier)) carrierOptions.push({ value: o.carrier, label: o.carrier });
+  const shippedInput = h('input', { type: 'date', value: isoToDate(o.shippedDate), oninput: (e: Event) => (o.shippedDate = dateToIso((e.target as HTMLInputElement).value)) });
+  const shippingCard = h('div', { class: 'card form' },
+    select('Transportista', carrierOptions, () => o.carrier, (v) => (o.carrier = v), paintTracking),
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Nº de seguimiento'), h('input', { type: 'text', autocapitalize: 'characters', value: o.trackingNumber, oninput: (e: Event) => { o.trackingNumber = (e.target as HTMLInputElement).value; paintTracking(); } })),
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Enlace de seguimiento (opcional)'), h('input', { type: 'url', value: o.trackingURL, oninput: (e: Event) => { o.trackingURL = (e.target as HTMLInputElement).value; paintTracking(); } })),
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Enviado el'), shippedInput),
+    h('p', { class: 'muted' }, 'Con Correos, UPS y DHL el enlace se crea solo con el número.'),
+    trackBox,
+    h('button', { class: 'btn block', type: 'button', onclick: () => {
+      if (!o.carrier) return toast('Elige antes el transportista.', 'error');
+      if (!o.shippedDate) { o.shippedDate = nowIso(); shippedInput.value = isoToDate(o.shippedDate); toast('Fecha de envío puesta. Pulsa «Guardar».'); }
+      compose(messageBox, shippingMessage(o, clientNow()), 'Tu pedido', `Aviso de envío: ${o.title}`.trim());
+    } }, 'Avisar al cliente'));
+  paintTracking();
+
+  // -- Fotos del pedido terminado ------------------------------------------------------------
+  let shareFiles: File[] = [];
+  const sharePhotos = async (text: string) => {
+    try {
+      await navigator.share({ text, files: shareFiles });
+      const c = clientNow();
+      if (c) await logMessage(c, `Fotos enviadas: ${o.title}`.trim());
+    } catch { /* cancelado */ }
+  };
+  const gallery = mediaGallery({
+    folder: `orders/${o.id}`,
+    get: () => o.finishedPhotos ?? [],
+    set: (m) => (o.finishedPhotos = m),
+    main: () => null,
+    setMain: () => undefined,
+    plain: true
+  });
+  const photosBox = h('div', {});
+  const sendPhotos = h('button', { class: 'btn block', type: 'button', onclick: async () => {
+    const photos = (o.finishedPhotos ?? []).filter((m) => !m.isVideo);
+    if (!photos.length) return toast('Añade antes alguna foto.', 'error');
+    sendPhotos.disabled = true;
+    // Los archivos se preparan antes: compartir tiene que ocurrir dentro del toque.
+    const blobs = await Promise.all(photos.map((m) => fileBlob(m.fileName)));
+    shareFiles = blobs.flatMap((b, i) => (b ? [new File([b], `pedido-${i + 1}.jpg`, { type: 'image/jpeg' })] : []));
+    sendPhotos.disabled = false;
+    const canShare = typeof navigator.share === 'function' && navigator.canShare?.({ files: shareFiles });
+    compose(photosBox, finishedMessage(o, clientNow()), 'Tu pedido terminado', `Fotos enviadas: ${o.title}`.trim(),
+      canShare ? [h('button', { class: 'btn primary block', type: 'button' }, 'Compartir fotos y mensaje')] : []);
+  } }, 'Mandar las fotos al cliente');
+  const postButton = h('button', { class: 'btn block', type: 'button', onclick: async () => {
+    const line = o.items.find((i) => i.productID || i.jobID);
+    const photos = o.finishedPhotos ?? [];
+    if (!photos.length || !line) return toast('Hacen falta fotos y una línea con producto o cálculo.', 'error');
+    const post = { ...newPost(), title: o.title, productID: line.productID ?? null, jobID: line.jobID ?? null, media: structuredClone(photos) };
+    await savePost(post);
+    await saveOrder(o);
+    location.hash = `#/mas/publicaciones/${post.id}`;
+  } }, 'Crear publicación con estas fotos');
 
   return h(
     'section',
@@ -422,8 +514,16 @@ export function orderEditorView(id: string): HTMLElement {
     result,
     h('h3', {}, 'Pagos'),
     paymentsBox,
-    h('h3', {}, 'Envío'),
-    h('div', { class: 'card form' }, text('Transportista', () => o.carrier, (v) => (o.carrier = v)), text('Nº de seguimiento', () => o.trackingNumber, (v) => (o.trackingNumber = v)), text('Enlace de seguimiento', () => o.trackingURL, (v) => (o.trackingURL = v), 'url')),
+    h('div', { class: 'card form' }, dateField('Recordarme cobrar el', () => o.paymentReminder, (v) => (o.paymentReminder = v)), calendarButton, askButton),
+    askBox,
+    h('h3', {}, 'Envío y seguimiento'),
+    shippingCard,
+    messageBox,
+    h('h3', {}, 'Fotos del pedido terminado'),
+    gallery,
+    sendPhotos,
+    postButton,
+    photosBox,
     stored ? h('h3', {}, 'Enviar al cliente') : null,
     stored ? sendToClientCard(() => o, () => clients.find((c) => c.id === o.clientID) ?? null) : null,
     h('h3', {}, 'Archivos para imprimir'),

@@ -32,6 +32,7 @@ export const MORE_GROUPS: { title: string; links: NavLink[] }[] = [
     title: 'Finanzas',
     links: [
       { href: '#/mas/resumen', icon: 'resumen', title: 'Resumen y estadísticas', sub: 'Ventas, beneficio, IVA y CSV' },
+      { href: '#/mas/cobros', icon: 'cobros', title: 'Cobros', sub: 'Señales y pagos pendientes' },
       { href: '#/mas/gastos', icon: 'gastos', title: 'Gastos', sub: 'Fijos y puntuales' }
     ]
   },

@@ -11,6 +11,8 @@ interface GalleryOptions {
   /** Foto principal actual y cómo cambiarla. */
   main: () => string | null | undefined;
   setMain: (ref: string | null) => void;
+  /** Sin foto principal (fotos de un pedido). */
+  plain?: boolean;
 }
 
 /** Galería editable de fotos y vídeos. Los cambios se guardan con el botón «Guardar» de la ficha. */
@@ -40,7 +42,7 @@ export function mediaGallery(o: GalleryOptions): HTMLElement {
       const isMain = m.fileName === main;
       tiles.push(h('div', { class: 'gallery-item' },
         thumb(m.thumbName || (m.isVideo ? '' : m.fileName), i + (loose ? 1 : 0), m.isVideo),
-        isMain ? h('small', {}, '★ Principal') : m.isVideo ? h('small', {}, 'Vídeo') : small('Principal', () => {
+        isMain ? h('small', {}, '★ Principal') : m.isVideo ? h('small', {}, 'Vídeo') : o.plain ? null : small('Principal', () => {
           // La foto principal anterior no se pierde: pasa a la galería.
           if (loose) o.set([{ id: uuid(), fileName: loose, thumbName: '', isVideo: false, createdAt: nowIso() }, ...o.get()]);
           o.setMain(m.fileName);

@@ -28,6 +28,7 @@ import { customEditorView } from './views/custom';
 import { catalogPdfView } from './views/catalogpdf';
 import { quickOrderView } from './views/quickorder';
 import { queueView } from './views/queue';
+import { collectionsView } from './views/collections';
 
 const app = document.getElementById('app')!;
 
@@ -91,6 +92,7 @@ function view(tab: string, sub: string, third: string): HTMLElement {
       if (sub === 'mensajes') return messagesView();
       if (sub === 'publicaciones') return third ? postEditorView(third) : postsView();
       if (sub === 'estudios') return studiosView();
+      if (sub === 'cobros') return collectionsView();
       if (sub === 'cola') return queueView();
       if (sub === 'gastos') return expensesView();
       if (sub === 'resumen') return summaryView();

@@ -206,6 +206,9 @@ export interface Order {
   carrier: string;
   trackingNumber: string;
   trackingURL: string;
+  shippedDate?: string | null;
+  paymentReminder?: string | null;
+  finishedPhotos?: MediaItem[];
   notes: string;
   internalNotes: string;
   showPricesOnDeliveryNote: boolean;

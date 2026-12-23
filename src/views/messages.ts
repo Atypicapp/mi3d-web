@@ -42,7 +42,7 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 /** Botones de envío compartidos por las plantillas y por «Enviar al cliente». */
-function sendButtons(opts: {
+export function sendButtons(opts: {
   text: () => string;
   client: () => Client | null;
   subject: () => string;

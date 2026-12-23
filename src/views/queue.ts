@@ -3,6 +3,7 @@ import { isLate, printQueue, registerPrint, undoPrint, freePrinter, type QueueEn
 import { list } from '../store';
 import { duration, h } from '../ui';
 import { label, printerOf } from '../models';
+import { needsDeposit } from '../payments';
 
 const dayKey = (d: Date) => d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 const hm = (d: Date) => d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
@@ -56,7 +57,7 @@ export function queueView(): HTMLElement {
           h(
             'a',
             { class: 'row', href: `#/pedidos/${o.id}` },
-            h('span', { class: 'row-main' }, h('strong', {}, `${o.label}${o.clientName ? ' · ' + o.clientName : ''}`), h('small', {}, `${o.done} hechas · ${o.prints} por imprimir${o.order.priority !== 'normal' ? ' · ' + label(PRIORITIES, o.order.priority) : ''}`)),
+            h('span', { class: 'row-main' }, h('strong', {}, `${o.label}${o.clientName ? ' · ' + o.clientName : ''}`), h('small', {}, `${needsDeposit(o.order) ? 'Falta la señal · ' : ''}${o.done} hechas · ${o.prints} por imprimir${o.order.priority !== 'normal' ? ' · ' + label(PRIORITIES, o.order.priority) : ''}`)),
             h('span', { class: o.finish && isLate(o.order.dueDate ? new Date(o.order.dueDate) : null, o.finish) ? 'row-side warn' : 'row-side' }, o.finish ? `${cap(dayKey(o.finish))}` : 'Listo')
           )
         )
