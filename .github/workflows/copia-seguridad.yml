@@ -1,6 +1,8 @@
 name: Copia de seguridad semanal
 
 # Descarga todos los datos de Supabase y los guarda 90 días como archivo del workflow.
+# El repositorio es público: la copia se sube SIEMPRE cifrada (la contraseña es la de la base de datos).
+# Para abrirla: gpg -d copia.tar.gz.gpg > copia.tar.gz
 on:
   schedule:
     - cron: '43 3 * * 0'
@@ -29,8 +31,12 @@ jobs:
           mkdir -p copia
           supabase db dump --linked --data-only --schema public -f copia/datos.sql
           supabase db dump --linked --schema public -f copia/estructura.sql
+      - name: Cifrar la copia
+        run: |
+          tar czf - copia | gpg --batch --pinentry-mode loopback --symmetric --cipher-algo AES256 --passphrase-fd 3 -o copia.tar.gz.gpg 3<<<"$SUPABASE_DB_PASSWORD"
+          rm -rf copia
       - uses: actions/upload-artifact@v4
         with:
           name: copia-mi3d-${{ github.run_number }}
-          path: copia/
+          path: copia.tar.gz.gpg
           retention-days: 90
