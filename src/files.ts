@@ -72,3 +72,8 @@ export async function uploadBlob(path: string, blob: Blob): Promise<string> {
   if (error) throw error;
   return FILE_PREFIX + path;
 }
+
+/** Borra un archivo del almacén. */
+export async function removeFile(ref: string): Promise<void> {
+  if (ref.startsWith(FILE_PREFIX)) await supabase.storage.from(BUCKET).remove([ref.slice(FILE_PREFIX.length)]);
+}

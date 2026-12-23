@@ -1,6 +1,8 @@
 import { catalogEditorView, catalogsView } from './views/catalogs';
 import { promoEditorView, promosView } from './views/promos';
 import { webSettingsView } from './views/web';
+import { generatorView } from './views/generador';
+import { listenGenerator } from './generador';
 import './temas.css';
 import './style.css';
 import { applyLook } from './apariencia';
@@ -34,6 +36,7 @@ import { collectionsView } from './views/collections';
 
 const app = document.getElementById('app')!;
 applyLook();
+listenGenerator();
 
 const tabs = [
   { id: 'inicio', label: 'Inicio' },
@@ -103,6 +106,7 @@ function view(tab: string, sub: string, third: string): HTMLElement {
       if (sub === 'ofertas') return third ? promoEditorView(third) : promosView();
       if (sub === 'catalogo-pdf' && third) return catalogPdfView(third);
       if (sub === 'catalogos') return third ? catalogEditorView(third) : catalogsView();
+      if (sub === 'generador') return generatorView(third);
       if (sub === 'web') return webSettingsView();
       if (sub === 'ajustes') return settingsView();
       if (sub === 'importar') return importView();

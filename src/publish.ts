@@ -14,7 +14,10 @@ const API = 'https://api.github.com';
 export class PublishError extends Error {}
 
 export const getToken = (): string => String(get(SECRET_ID)?.data?.token ?? '');
-export const setToken = (token: string): Promise<string> => save('secret', { token: token.trim() }, SECRET_ID);
+export const setToken = (token: string): Promise<string> => save('secret', { ...get(SECRET_ID)?.data, token: token.trim() }, SECRET_ID, true);
+/** Llave para leer el generador; si no se ha puesto una propia, la de publicar la web. */
+export const getGeneratorToken = (): string => String(get(SECRET_ID)?.data?.generatorToken || getToken());
+export const setGeneratorToken = (token: string): Promise<string> => save('secret', { ...get(SECRET_ID)?.data, generatorToken: token.trim() }, SECRET_ID, true);
 
 export interface WebConfig {
   owner: string;

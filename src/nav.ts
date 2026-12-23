@@ -12,6 +12,7 @@ export const MORE_GROUPS: { title: string; links: NavLink[] }[] = [
   {
     title: 'Producción',
     links: [
+      { href: '#/mas/generador', icon: 'generador', title: 'Generador', sub: 'Crear modelos y guardarlos en los pedidos' },
       { href: '#/mas/cola', icon: 'cola', title: 'Cola de impresión', sub: 'Qué imprimir y cuándo termina' },
       { href: '#/mas/impresoras', icon: 'impresoras', title: 'Impresoras', sub: 'Consumo, amortización y cola' },
       { href: '#/inventario/suministros', icon: 'suministros', title: 'Ferretería y embalaje', sub: 'Imanes, tornillos, cajas…', side: false }

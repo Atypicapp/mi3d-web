@@ -592,3 +592,25 @@ a.sync { text-decoration: none; }
 .swatch { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent); }
 @media (max-width: 480px) { .cifra:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 @media (min-width: 768px) { [data-editor] > .page-head { border-radius: 18px; } }
+
+/* Generador a pantalla completa (deja libre el menú lateral en el ordenador). */
+section.gen[data-editor] { max-width: none; margin: 0; padding-left: 0; padding-right: 0; }
+.gen { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--bg); padding-top: env(safe-area-inset-top); }
+.gen-head { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.gen-head > div { min-width: 0; }
+.gen-head h1 { font-size: 18px; margin: 0; line-height: 1.2; }
+.gen-head small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gen-stage { flex: 1; min-height: 0; display: grid; }
+.gen-stage iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+.gen-msg { place-self: center; max-width: 420px; padding: 24px; text-align: center; display: grid; gap: 10px; }
+.gen-file { display: grid; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: var(--sheet); border-top: 1px solid var(--line); }
+.gen-file[hidden] { display: none; }
+.gen-file-name strong { display: block; overflow-wrap: anywhere; }
+.gen-file-name small { color: var(--muted); }
+.gen-file-acts { display: flex; gap: 8px; }
+.gen-file-acts .primary { flex: 1; }
+.file-acts { display: flex; gap: 6px; }
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .gen { left: calc(var(--side-w) + 24px) !important; }
+  .gen-file { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
+}

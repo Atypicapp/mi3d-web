@@ -1,7 +1,7 @@
 import asyncio,json
 from playwright.async_api import async_playwright
 B='http://127.0.0.1:8140/index.html#/'
-R='inicio pedidos pedidos/nuevo pedidos/o1 calcular calcular/nuevo calcular/j0 inventario/filamentos inventario/productos inventario/suministros inventario/productos/p0 mas mas/resumen mas/cobros mas/gastos mas/cola mas/impresoras mas/clientes mas/clientes/c0 mas/catalogos mas/ofertas mas/web mas/publicaciones mas/mensajes mas/estudios mas/ajustes'.split()
+R='inicio pedidos pedidos/nuevo pedidos/o1 calcular calcular/nuevo calcular/j0 inventario/filamentos inventario/productos inventario/suministros inventario/productos/p0 mas mas/resumen mas/cobros mas/gastos mas/cola mas/impresoras mas/clientes mas/clientes/c0 mas/catalogos mas/ofertas mas/generador mas/web mas/publicaciones mas/mensajes mas/estudios mas/ajustes'.split()
 CON=r"""()=>{const cv=document.createElement('canvas');cv.width=cv.height=1;const x=cv.getContext('2d',{willReadFrequently:true});
 const P=c=>{x.clearRect(0,0,1,1);x.fillStyle=c;x.fillRect(0,0,1,1);const d=x.getImageData(0,0,1,1).data;return[d[0],d[1],d[2],d[3]/255]};
 const over=(a,b)=>[0,1,2].map(i=>a[i]*a[3]+b[i]*(1-a[3])).concat(1);const L=c=>{const f=c.slice(0,3).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*f[0]+.7152*f[1]+.0722*f[2]};

@@ -43,6 +43,8 @@ import { effectiveUnitPrice } from '../promos';
 import { isLoaded, list } from '../store';
 import { eur, h, norm, num, toNum } from '../ui';
 import { codesIn, generatorBase, generatorUrl, projectOf } from '../generator';
+import { filesOf, openOrderFile, removeOrderFile, type OrderFile } from '../orderfiles';
+import { size } from '../uso';
 
 const statusLabel = (s: string) => label(ORDER_STATUSES, s);
 
@@ -381,7 +383,7 @@ export function orderEditorView(id: string): HTMLElement {
     }
     actions.push(
       h('button', { class: 'btn', type: 'button', onclick: async () => {
-        const copy: Order = { ...structuredClone(o), id: uuid(), number: 0, deliveryNoteNumber: null, proformaNumber: null, status: 'quote', quoteDate: nowIso(), acceptedDate: null, printedDate: null, deliveredDate: null, cancelledDate: null, payments: [], shippedDate: null, paymentReminder: null, finishedPhotos: [], carrier: '', trackingNumber: '', trackingURL: '', title: `${o.title} (copia)`, createdAt: nowIso() };
+        const copy: Order = { ...structuredClone(o), id: uuid(), number: 0, deliveryNoteNumber: null, proformaNumber: null, status: 'quote', quoteDate: nowIso(), acceptedDate: null, printedDate: null, deliveredDate: null, cancelledDate: null, payments: [], shippedDate: null, paymentReminder: null, finishedPhotos: [], generatedFiles: [], carrier: '', trackingNumber: '', trackingURL: '', title: `${o.title} (copia)`, createdAt: nowIso() };
         await saveOrder(copy);
         location.hash = `#/pedidos/${copy.id}`;
       } }, 'Duplicar'),
@@ -392,20 +394,36 @@ export function orderEditorView(id: string): HTMLElement {
   const clientOptions = [{ value: '', label: '— Sin cliente —' }].concat(clients.sort((a, b) => clientName(a).localeCompare(clientName(b), 'es')).map((c) => ({ value: c.id, label: clientName(c) })));
 
   const filesBox = h('div', { class: 'card' });
+  /** Se guarda antes el pedido, para no perder lo que se haya escrito, y se vuelve a él desde el generador. */
+  const openGenerator = async () => {
+    await persist(false);
+    location.hash = `#/mas/generador/${o.id}`;
+  };
+  const fileRow = (f: OrderFile): HTMLElement =>
+    h('div', { class: 'line' }, h('span', {}, f.name, h('small', {}, `${size(f.size)} · ${fmtDate(f.date)}`)),
+      h('span', { class: 'file-acts' },
+        h('button', { class: 'btn small', type: 'button', onclick: () => void openOrderFile(f).catch((e) => toast((e as Error).message, 'error')) }, 'Abrir'),
+        h('button', { class: 'btn small danger', type: 'button', onclick: async () => {
+          if (!confirm(`¿Borrar «${f.name}»? No se puede deshacer.`)) return;
+          o.generatedFiles = await removeOrderFile(o.id, f);
+          paintFiles();
+        } }, 'Borrar')));
   const paintFiles = () => {
+    const saved = filesOf(o).map(fileRow);
     const text = [...o.items.map((i) => i.details), o.notes, o.internalNotes].join('\n');
     const codes = codesIn(text);
     const base = generatorBase();
     if (!codes.length) {
-      filesBox.replaceChildren(h('p', { class: 'muted' }, 'Este pedido no trae códigos de personalización. Los pedidos de la web con productos personalizables los incluyen en cada línea.'));
+      filesBox.replaceChildren(...saved, h('p', { class: 'muted' }, 'Este pedido no trae códigos de personalización. Los pedidos de la web con productos personalizables los incluyen en cada línea.'),
+        h('button', { class: 'btn block', type: 'button', onclick: () => void openGenerator() }, 'Guardar y abrir el generador'));
       return;
     }
     const projects = [...new Set(codes.map(projectOf))];
     filesBox.replaceChildren(
+      ...saved,
       h('p', {}, `${codes.length} código(s) · proyecto${projects.length > 1 ? 's' : ''}: ${projects.join(', ')}`),
-      base
-        ? h('a', { class: 'btn primary block', href: generatorUrl(base, codes), target: '_blank', rel: 'noopener' }, 'Generar archivos')
-        : h('p', { class: 'muted' }, 'Pon la dirección del generador en Más › Web y publicación para abrirlo desde aquí.'),
+      h('button', { class: 'btn primary block', type: 'button', onclick: () => void openGenerator() }, 'Guardar y generar aquí'),
+      ...(base ? [h('a', { class: 'btn block', href: generatorUrl(base, codes), target: '_blank', rel: 'noopener' }, 'Abrir en la web del generador')] : []),
       h('button', { class: 'btn block', type: 'button', onclick: async () => {
         try { await navigator.clipboard.writeText(codes.join('\n')); alert('Códigos copiados.'); } catch { prompt('Copia los códigos:', codes.join('\n')); }
       } }, 'Copiar los códigos')

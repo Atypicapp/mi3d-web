@@ -20,6 +20,7 @@ const PATHS: Record<string, string> = {
   suministros: '<path d="m12 3 7.8 4.5v9L12 21l-7.8-4.5v-9z"/><circle cx="12" cy="12" r="3.5"/>',
   ajustes: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/>',
   importar: '<g transform="translate(0 0.5)"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 17v3h16v-3"/></g>',
+  generador: '<path d="M12 2.8 20 7.3v9.4L12 21.2l-8-4.5V7.3z"/><path d="m8.5 15.5 3.5-8 3.5 8M9.8 12.8h4.4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   alert: '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.5h.01"/>'

@@ -36,7 +36,11 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'],
-        navigateFallback: `${base}index.html`
+        navigateFallback: `${base}index.html`,
+        navigateFallbackDenylist: [new RegExp(`^${base}generador/`)],
+        globIgnores: ['**/generador-sw.js'],
+        importScripts: ['generador-sw.js'],
+        clientsClaim: true
       }
     })
   ]
