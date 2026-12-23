@@ -99,6 +99,28 @@ function contactButtons(): string {
   return out ? `<nav class="contact">${out}</nav>` : '';
 }
 
+/** Aviso de privacidad de las páginas públicas (se despliega al tocarlo). */
+function privacyNotice(): string {
+  const s = S();
+  const name = esc(String(s.studioName || 'El estudio'));
+  const contact: string[] = [];
+  if (s.email) contact.push(`correo ${esc(String(s.email))}`);
+  if (cleanHandle(String(s.instagram ?? ''))) contact.push(`Instagram @${esc(cleanHandle(String(s.instagram)))}`);
+  if (whatsappNumber(String(s.phone ?? ''))) contact.push(`WhatsApp ${esc(String(s.phone))}`);
+  const p = (title: string, text: string) => `<p><b>${title}.</b> ${text}</p>`;
+  return (
+    '<details class="privacy"><summary>Privacidad</summary>' +
+    p('Responsable', `${name}${contact.length ? `. Contacto: ${contact.join(', ')}` : ''}.`) +
+    p('Qué datos', 'Tu nombre, los textos para personalizar y las notas que escribas. Esta página no los guarda en ningún servidor: prepara un mensaje que envías tú por WhatsApp, Instagram o correo. El pedido, el nombre y las notas se recuerdan en tu propio navegador.') +
+    p('Para qué', 'Preparar, entregar y cobrar tu pedido y contestarte. Lo anotamos en nuestro programa de gestión, alojado por un proveedor externo. No vendemos tus datos.') +
+    p('Cuánto tiempo', 'Mientras haga falta para el pedido y las obligaciones legales. Puedes pedirnos antes que los borremos.') +
+    p('Menores', 'Si el nombre es de un menor, el pedido debe hacerlo su padre, madre o tutor.') +
+    p('Tus derechos', 'Puedes pedir ver, corregir o borrar tus datos escribiéndonos, y reclamar ante la Agencia Española de Protección de Datos (aepd.es).') +
+    p('Otros servicios', 'La página está alojada en GitHub Pages, que registra la dirección IP de las visitas, y la vista 3D se descarga de jsDelivr. WhatsApp, Instagram y el correo tienen sus propias condiciones. No usamos cookies de seguimiento ni analítica.') +
+    '</details>'
+  );
+}
+
 function orderBar(): string {
   const s = S();
   const phone = whatsappNumber(String(s.phone ?? '')) ?? '';
@@ -228,6 +250,7 @@ export async function catalogHTML(c: Catalog, assets: WebAssets, hasSite: boolea
     body += '</div>';
   }
   if (c.footer) body += `<footer class="note">${esc(c.footer)}</footer>`;
+  body += privacyNotice();
   let script = '';
   if (c.orderForm) {
     body += orderBar();
@@ -280,6 +303,7 @@ export async function siteHTML(catalogs: Catalog[], assets: WebAssets): Promise<
   let script = '';
   if (catalogs.some((c) => c.orderForm)) body += orderBar();
   if (catalogs.some((c) => c.orderForm) || sitePromos.length) script = scriptTag('');
+  body += privacyNotice();
   return page(String(s.studioName || 'Catálogos'), accentOf(), body, script);
 }
 
@@ -371,6 +395,8 @@ h3{font-size:.98rem;line-height:1.25;margin:0;font-weight:650;display:-webkit-bo
 .card.on{border-color:var(--a);box-shadow:0 0 0 1.5px var(--a),var(--shadow)}
 .card.on .qty{border-color:color-mix(in srgb,var(--a) 40%,transparent)}
 .opt{width:100%;margin-top:8px;padding:9px 11px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:16px}
+details.privacy{margin:24px auto 0;max-width:640px;color:var(--muted);font-size:.85rem}
+details.privacy summary{cursor:pointer;text-align:center;text-decoration:underline}
 footer.note{margin:28px auto 0;max-width:640px;text-align:center;color:var(--muted);font-size:.9rem}
 #bar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));width:min(540px,calc(100% - 20px));
   padding:12px;border-radius:22px;background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);

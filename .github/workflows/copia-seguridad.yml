@@ -1,6 +1,6 @@
 name: Copia de seguridad semanal
 
-# Descarga todos los datos de Supabase y los guarda 90 días como archivo del workflow.
+# Descarga los datos, las fotos y los archivos 3D de Supabase y los guarda 90 días como archivo del workflow.
 # El repositorio es público: la copia se sube SIEMPRE cifrada (la contraseña es la de la base de datos).
 # Para abrirla: gpg -d copia.tar.gz.gpg > copia.tar.gz
 on:
@@ -31,6 +31,16 @@ jobs:
           mkdir -p copia
           supabase db dump --linked --data-only --schema public -f copia/datos.sql
           supabase db dump --linked --schema public -f copia/estructura.sql
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Copiar fotos y archivos 3D
+        env:
+          MI3D_EMAIL: ${{ secrets.MI3D_EMAIL }}
+          MI3D_PASSWORD: ${{ secrets.MI3D_PASSWORD }}
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/copia-archivos.mjs
       - name: Cifrar la copia
         run: |
           tar czf - copia | gpg --batch --pinentry-mode loopback --symmetric --cipher-algo AES256 --passphrase-fd 3 -o copia.tar.gz.gpg 3<<<"$SUPABASE_DB_PASSWORD"
