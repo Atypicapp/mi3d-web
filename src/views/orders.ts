@@ -36,6 +36,7 @@ import {
   type OrderItem,
   type Payment
 } from '../sales';
+import { sortableTable, viewSwitch, type TableSort } from './table';
 import { effectiveUnitPrice } from '../promos';
 import { isLoaded, list, remove } from '../store';
 import { eur, h, norm, num, toNum } from '../ui';
@@ -54,6 +55,9 @@ export function ordersView(): HTMLElement {
   const state = { q: '', filter: 'open' };
   const body = h('div', { class: 'list' });
   const chips = h('div', { class: 'chips' });
+
+  const sort: TableSort = { col: 0, desc: true };
+  const mode = viewSwitch('pedidos', () => paint());
 
   const filters = [{ value: 'open', label: 'Abiertos' }, ...ORDER_STATUSES, { value: 'all', label: 'Todos' }];
 
@@ -80,6 +84,19 @@ export function ordersView(): HTMLElement {
     body.replaceChildren();
     if (!items.length) {
       body.append(h('p', { class: 'empty' }, all.length ? 'No hay pedidos con ese filtro.' : 'Aún no hay pedidos. Pulsa «Nuevo» para crear el primero.'));
+      return;
+    }
+    body.classList.toggle('as-table', mode.table());
+    if (mode.table()) {
+      body.append(sortableTable<Order>([
+        { title: 'Número', cell: (o) => documentNumber('quote', o, s), value: (o) => o.number },
+        { title: 'Título', cell: (o) => o.title, value: (o) => o.title },
+        { title: 'Cliente', cell: (o) => cname(o), value: (o) => cname(o) },
+        { title: 'Estado', cell: (o) => statusLabel(o.status), value: (o) => statusLabel(o.status) },
+        { title: 'Entrega', cell: (o) => (o.dueDate ? fmtDate(o.dueDate) : ''), value: (o) => o.dueDate ?? '' },
+        { title: 'Total', num: true, cell: (o) => eur(totals(o).total), value: (o) => totals(o).total },
+        { title: 'Pendiente', num: true, cell: (o) => (o.status === 'cancelled' ? '' : eur(totals(o).pending)), value: (o) => (o.status === 'cancelled' ? 0 : totals(o).pending) }
+      ], items, sort, (o) => (location.hash = `#/pedidos/${o.id}`), paint));
       return;
     }
     for (const o of items) {
@@ -114,7 +131,7 @@ export function ordersView(): HTMLElement {
   return h(
     'section',
     {},
-    h('header', { class: 'page-head' }, h('h1', {}, 'Pedidos'), h('div', { class: 'head-actions' }, h('a', { class: 'btn', href: '#/pedidos/mensaje' }, 'Desde mensaje'), h('a', { class: 'btn primary', href: '#/pedidos/nuevo' }, 'Nuevo'))),
+    h('header', { class: 'page-head' }, h('h1', {}, 'Pedidos'), h('div', { class: 'head-actions' }, mode.el, h('a', { class: 'btn', href: '#/pedidos/mensaje' }, 'Desde mensaje'), h('a', { class: 'btn primary', href: '#/pedidos/nuevo' }, 'Nuevo'))),
     h('div', { class: 'toolbar' }, search),
     chips,
     body

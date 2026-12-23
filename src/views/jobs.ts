@@ -101,6 +101,7 @@ export function jobEditorView(id: string): HTMLElement {
   const defaultPrinter = cat.settings.defaultPrinterID ?? cat.printers[0]?.id ?? null;
   const job: PrintJob = stored ? structuredClone(jobOf(stored.data, cat.settings)) : newJob(cat.settings, defaultPrinter);
   const result = h('div', { class: 'result' });
+  const headPrice = h('strong', { class: 'head-price', 'aria-live': 'polite' });
 
   // -- Resultado -----------------------------------------------------------------------------
   const line = (text: string, value: number, strong = false) =>
@@ -123,6 +124,7 @@ export function jobEditorView(id: string): HTMLElement {
     if (b.components) lines.push(line('Piezas que lo forman (por ud)', b.components));
     lines.push(line(pieces > 1 ? `Coste por pieza (de ${eur(b.totalCost)})` : 'Coste', b.costPerPiece, true));
 
+    headPrice.textContent = `${eur(b.grossPerPiece)}${pieces > 1 ? ' / pieza' : ''}`;
     result.replaceChildren(
       h('div', { class: 'card' }, ...lines),
       h(
@@ -312,7 +314,7 @@ export function jobEditorView(id: string): HTMLElement {
   return h(
     'section',
     { 'data-editor': '1' },
-    h('header', { class: 'page-head' }, h('a', { class: 'btn', href: '#/calcular' }, '‹ Cálculos'), h('div', { class: 'head-actions' }, ...actions)),
+    h('header', { class: 'page-head' }, h('a', { class: 'btn', href: '#/calcular' }, '‹ Cálculos'), headPrice, h('div', { class: 'head-actions' }, ...actions)),
     h('h1', { class: 'solo' }, stored ? job.name || 'Cálculo' : 'Nuevo cálculo'),
     h('div', { class: 'card form' },
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Nombre'),

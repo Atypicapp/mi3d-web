@@ -35,6 +35,14 @@ export function filamentsView(): HTMLElement {
     newItem: newFilament,
     of: filamentOf,
     hasArchive: true,
+    columns: [
+      { title: 'Color', cell: (f) => { const c = h('span', { class: 'row-main', style: 'flex-direction:row;align-items:center;gap:8px' }, swatch(f.colorHex), filamentName(f)); return c; }, value: (f) => filamentName(f) },
+      { title: 'Marca', cell: (f) => f.brand, value: (f) => f.brand },
+      { title: 'Material', cell: (f) => label(FILAMENT_TYPES, f.type), value: (f) => label(FILAMENT_TYPES, f.type) },
+      { title: '€/kg', num: true, cell: (f) => eur(pricePerKg(f)), value: (f) => pricePerKg(f) },
+      { title: 'Queda', num: true, cell: (f) => h('span', { class: isLowStock(f) ? 'warn' : '' }, `${num(totalGrams(f), 0)} g`), value: (f) => totalGrams(f) },
+      { title: 'Ubicación', cell: (f) => f.location, value: (f) => f.location }
+    ],
     sort: (a, b) => (a.brand + a.type + filamentName(a)).localeCompare(b.brand + b.type + filamentName(b), 'es'),
     searchText: (f) => `${f.brand} ${f.name} ${f.colorName} ${label(FILAMENT_TYPES, f.type)} ${f.location} ${f.supplier.name}`,
     fields: [

@@ -5,6 +5,7 @@ import { iconEl } from '../icons';
 import { needingFollowUp } from '../crm';
 import { clientName, clientOf, costPerGram, filamentName, isLowStock, label, supplyName, totalGrams } from '../models';
 import { printQueue } from '../queue';
+import { allPosts, isPublished } from '../social';
 import { ORDER_STATUSES, documentNumber, fmtDate, isOpenStatus, totals, type Order } from '../sales';
 import { list } from '../store';
 import { hasSeveralStudios } from '../studios';
@@ -48,6 +49,10 @@ export function dashboardView(): HTMLElement {
   const stockValue = filaments.reduce((a, f) => a + totalGrams(f) * costPerGram(f), 0);
   const stockG = filaments.reduce((a, f) => a + totalGrams(f), 0);
   const avgMargin = cat.jobs.length ? cat.jobs.reduce((a, j) => a + compute(j, cat).marginPercent, 0) / cat.jobs.length : 0;
+
+  const planned = allPosts()
+    .filter((p) => p.scheduledDate && !isPublished(p))
+    .sort((a, b) => Date.parse(a.scheduledDate as string) - Date.parse(b.scheduledDate as string));
 
   const stat = (text: string, value: string, sub = '', href = '', cls = '') =>
     h(href ? 'a' : 'div', { class: `stat ${cls}`.trim(), ...(href ? { href } : {}) }, h('small', {}, text), h('strong', {}, value), sub ? h('small', { class: 'muted' }, sub) : null);
@@ -106,6 +111,13 @@ export function dashboardView(): HTMLElement {
               h('a', { class: 'row compact', href: `#/mas/clientes/${c.id}` },
                 h('span', { class: 'row-main' }, h('strong', {}, clientName(c)), h('small', {}, c.phone || c.email)),
                 h('span', { class: 'row-side warn' }, fmtDate(c.nextFollowUp)))))
+        : null,
+      planned.length
+        ? panel('Publicaciones programadas', ['#/mas/publicaciones', 'Publicaciones'],
+            ...planned.slice(0, 4).map((p) =>
+              h('a', { class: 'row compact', href: `#/mas/publicaciones/${p.id}` },
+                h('span', { class: 'row-main' }, h('strong', {}, p.title || 'Publicación sin título'), h('small', {}, p.platform === 'tiktok' ? 'TikTok' : 'Instagram')),
+                h('span', { class: Date.parse(p.scheduledDate as string) < now.getTime() ? 'row-side warn' : 'row-side' }, fmtDate(p.scheduledDate)))))
         : null,
       panel('Reponer pronto', ['#/inventario', 'Inventario'],
         ...(low.length || lowSupplies.length

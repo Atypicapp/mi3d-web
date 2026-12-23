@@ -30,7 +30,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 }
 
 export const eur = (n: number): string =>
-  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number.isFinite(n) ? n : 0);
+  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number.isFinite(n) && Math.abs(n) >= 0.005 ? n : 0);
 
 export const num = (n: number, digits = 1): string =>
   new Intl.NumberFormat('es-ES', { maximumFractionDigits: digits }).format(Number.isFinite(n) ? n : 0);

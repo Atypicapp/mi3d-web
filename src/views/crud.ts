@@ -1,5 +1,6 @@
 import { list, remove, save } from '../store';
 import { h, norm, openForm, type Field } from '../ui';
+import { sortableTable, viewSwitch, type Column, type TableSort } from './table';
 
 export interface RowInfo {
   title: string;
@@ -25,6 +26,8 @@ export interface CrudConfig<T extends { id: string; archived?: boolean }> {
   headerExtra?: () => HTMLElement[];
   /** Antes de abrir el formulario de alta se puede preguntar algo (p. ej. tipo de suministro). */
   create?: () => T;
+  /** Columnas para verlo como tabla en tablet y ordenador. */
+  columns?: Column<T>[];
 }
 
 /** Vista genérica de lista + alta + edición + borrado, con buscador. */
@@ -32,6 +35,16 @@ export function crudView<T extends { id: string; archived?: boolean }>(cfg: Crud
   const all = list(cfg.kind).map((d) => cfg.of(d.data as Partial<T>));
   const state = { q: '', archived: false };
   const body = h('div', { class: 'list' });
+  const sort: TableSort = { col: 0, desc: false };
+  const mode = cfg.columns ? viewSwitch(cfg.kind, () => paint()) : null;
+  const edit = (item: T) =>
+    openForm({
+      title: `Editar ${cfg.singular}`,
+      fields: cfg.fields,
+      initial: item,
+      onSave: async (v) => void (await save(cfg.kind, v, v.id)),
+      onDelete: () => remove(item.id)
+    });
 
   const paint = () => {
     const q = norm(state.q);
@@ -43,6 +56,12 @@ export function crudView<T extends { id: string; archived?: boolean }>(cfg: Crud
       body.append(h('p', { class: 'empty' }, all.length === 0 ? cfg.empty : 'Sin resultados.'));
       return;
     }
+    const table = Boolean(mode?.table());
+    body.classList.toggle('as-table', table);
+    if (table && cfg.columns) {
+      body.append(sortableTable(cfg.columns, items, sort, edit, paint));
+      return;
+    }
     for (const item of items) {
       const r = cfg.row(item);
       body.append(
@@ -51,14 +70,7 @@ export function crudView<T extends { id: string; archived?: boolean }>(cfg: Crud
           {
             class: 'row',
             type: 'button',
-            onclick: () =>
-              openForm({
-                title: `Editar ${cfg.singular}`,
-                fields: cfg.fields,
-                initial: item,
-                onSave: async (v) => void (await save(cfg.kind, v, v.id)),
-                onDelete: () => remove(item.id)
-              })
+            onclick: () => edit(item)
           },
           r.leading ?? null,
           h(
@@ -88,6 +100,7 @@ export function crudView<T extends { id: string; archived?: boolean }>(cfg: Crud
     'header',
     { class: 'page-head' },
     h('h1', {}, cfg.title),
+    mode?.el ?? null,
     h(
       'button',
       {
