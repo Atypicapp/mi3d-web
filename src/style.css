@@ -508,3 +508,6 @@ input[type='date'], input[type='datetime-local'] { min-width: 0; max-width: 100%
 .table tbody tr:hover { background: var(--hover); }
 .table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .table th button { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; }
+/* Iconos centrados en su caja (sin el hueco de línea de texto) */
+.ico { display: block; flex: none; }
+.ico-wrap, .tab-icon { display: flex; align-items: center; justify-content: center; line-height: 0; }
