@@ -1,21 +1,20 @@
 # Mi3D web · estado y tareas
 
-Última actualización: 23 de diciembre de 2026. Quien cambie algo, lo deja al día (ver `CLAUDE.md`).
+Última actualización: 24 de diciembre de 2026. Quien cambie algo, lo deja al día (ver `CLAUDE.md`).
 
 ## Ahora mismo
 
-- **Publicada:** 0.26.0, en `main` (generador dentro de Mi3D).
-- **A medias:** rama `giro` (0.27.0), terminada y probada, sin publicar: vista 3D de los catálogos con imágenes en lugar
-  del modelo, y herramientas de compilar al día. Siguiente paso: cuando ella diga que sí, fusionarla en `main`, pulsar
-  Más → Web y publicación → «Actualizar toda la web» y mirar un catálogo en el móvil. Ese botón cambia los catálogos
-  publicados y quita los modelos antiguos (en el historial de GitHub de la web siguen estando).
-- **Para volver atrás:** ramas `version-0.25.0` y `version-0.24.2`. Los datos son compatibles.
+- **Publicada:** 0.27.0, en `main` (vista 3D de los catálogos con imágenes).
+- **A medias:** rama `funciones-iphone` (0.28.0), terminada y probada con datos inventados, sin publicar: plan de
+  impresión, producto desde un cálculo, paletas de colores, botones rápidos de stock, reabrir pedidos y presupuestos
+  caducados, y «Queda poco» al elegir colores. Siguiente paso: cuando ella diga que sí, fusionarla en `main`.
+- **Para volver atrás:** ramas `version-0.26.0`, `version-0.25.0` y `version-0.24.2`. Los datos son compatibles.
 
 ## Espera algo de ella
 
-- Crear la llave de GitHub de solo lectura para el generador y ponerla en Más → Web y publicación.
-- Decir si se publica la 0.27.0.
-- Elegir qué funciones de la app de iPhone quiere en la web (lista de abajo).
+- Decir si se publica la 0.28.0.
+- Pulsar Más → Web y publicación → «Actualizar toda la web» (si no lo ha hecho) y mirar un catálogo en el móvil.
+- Decir si «Queda poco» lo debe ver también el cliente en el catálogo (ahora solo el estudio, como en el iPhone).
 - Probar en su iPhone: solo se ha probado en Chrome con tamaños de iPhone, iPad y Mac.
 
 ## Pendiente, en este orden
@@ -23,20 +22,14 @@
 De cada uno: contarle el plan y esperar su OK.
 
 1. **Acceso al generador de modelos.** Hay un punto que contar en el chat: pregúntale. Avisar antes a la otra persona.
-2. **Lo que tiene la app de iPhone y le falta a la web** (comparado leyendo el código; que elija ella):
-   - Plan de impresión: agrupar lo pendiente por colores para cambiar menos de filamento.
-   - Crear un producto desde un cálculo, con su precio y su foto.
-   - Crear y cambiar paletas de colores (ahora solo se usan las importadas).
-   - Botones rápidos: abrir una bobina nueva, sumar o gastar 1 de un artículo, apuntar 1 vendido.
-   - Reabrir un pedido como presupuesto y marcar los presupuestos caducados.
-   - Marca «Queda poco» en los colores del catálogo.
-   - No hacen falta: asistente inicial, carpeta compartida, Apple Intelligence y avisos del teléfono.
-3. **Pruebas con datos reales**, con ella delante.
-4. **Aviso de privacidad de los catálogos:** faltan el titular y el NIF. Los tiene que poner ella.
-5. **Dependencias:** quedan 4 avisos moderados de `workbox-build` (solo al compilar, sin arreglo publicado todavía).
+2. **Pruebas con datos reales**, con ella delante.
+3. **Dependencias:** quedan 4 avisos moderados de `workbox-build` (solo al compilar, sin arreglo publicado todavía).
 
 ## Decisiones tomadas
 
+- **Aviso de privacidad:** de momento no quiere poner titular ni NIF. No volver a pedirlo salvo que empiecen a vender.
+- **Cookies:** sin ventana de aceptar o rechazar, porque los catálogos solo guardan lo técnico (el pedido y el nombre).
+  Si se añade analítica o publicidad, haría falta.
 - **Alojamiento:** se queda como está (GitHub Pages, repositorio público). En los bloqueos de los días de fútbol usa una
   VPN. No volver a proponer el cambio si no lo pide.
 - **Giro de los catálogos** (`src/spin.ts`): 30 vistas a 4 alturas. Los canales de la imagen guardan la luz de cada grupo
@@ -54,6 +47,7 @@ De cada uno: contarle el plan y esperar su OK.
 
 ## Historial
 
+- **0.27.0** (24-12-2026): catálogos en 3D con imágenes, sin publicar el modelo.
 - **0.26.0** (23-12-2026): generador de modelos dentro de Mi3D, archivos en los pedidos y espacio de Supabase.
 - **Sin cambio de versión** (23-12-2026): las tareas programadas de GitHub se mantienen activas solas
   (`mantener-activo.yml`: las reactiva cada día y, tras 45 días sin cambios, sube un registro vacío a `main`).
