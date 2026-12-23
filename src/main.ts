@@ -32,6 +32,8 @@ import { customEditorView } from './views/custom';
 import { catalogPdfView } from './views/catalogpdf';
 import { quickOrderView } from './views/quickorder';
 import { queueView } from './views/queue';
+import { planView } from './views/plan';
+import { paletteEditorView, palettesView } from './views/palettes';
 import { collectionsView } from './views/collections';
 
 const app = document.getElementById('app')!;
@@ -100,6 +102,8 @@ function view(tab: string, sub: string, third: string): HTMLElement {
       if (sub === 'estudios') return studiosView();
       if (sub === 'cobros') return collectionsView();
       if (sub === 'cola') return queueView();
+      if (sub === 'plan') return planView();
+      if (sub === 'paletas') return third ? paletteEditorView(third) : palettesView();
       if (sub === 'gastos') return expensesView();
       if (sub === 'resumen') return summaryView();
       if (sub === 'impresoras') return printersView();

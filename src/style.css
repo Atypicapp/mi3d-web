@@ -614,3 +614,10 @@ section.gen[data-editor] { max-width: none; margin: 0; padding-left: 0; padding-
   .gen { left: calc(var(--side-w) + 24px) !important; }
   .gen-file { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
 }
+
+/* Botones rápidos bajo cada fila */
+.row-group { display: flex; flex-direction: column; gap: 4px; }
+.quickbar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.row-group > .quickbar .btn { min-height: 36px; }
+.swatches { flex-direction: row; gap: 3px; }
+.chip-color { display: inline-flex; align-items: center; gap: 6px; margin: 0 12px 4px 0; vertical-align: middle; }

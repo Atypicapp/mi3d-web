@@ -35,6 +35,7 @@ export function filamentsView(): HTMLElement {
     newItem: newFilament,
     of: filamentOf,
     hasArchive: true,
+    quick: (f) => (f.spoolsInStock > 0 ? [{ text: 'Abrir bobina nueva', change: (c) => ({ spoolsInStock: Math.max(0, c.spoolsInStock - 1), remainingWeight: c.spoolWeight }), done: `Bobina nueva de ${filamentName(f)}` }] : []),
     columns: [
       { title: 'Color', cell: (f) => { const c = h('span', { class: 'row-main', style: 'flex-direction:row;align-items:center;gap:8px' }, swatch(f.colorHex), filamentName(f)); return c; }, value: (f) => filamentName(f) },
       { title: 'Marca', cell: (f) => f.brand, value: (f) => f.brand },
@@ -124,6 +125,10 @@ export function suppliesView(): HTMLElement {
     newItem: () => newSupply('hardware'),
     of: supplyOf,
     hasArchive: true,
+    quick: (s) => [
+      { text: 'Gastar 1', change: (c) => ({ stock: Math.max(0, c.stock - 1) }), done: `${supplyName(s)}: 1 menos` },
+      { text: 'Añadir 1', change: (c) => ({ stock: c.stock + 1 }), done: `${supplyName(s)}: 1 más` }
+    ],
     sort: (a, b) => (a.kind + a.category + supplyName(a)).localeCompare(b.kind + b.category + supplyName(b), 'es'),
     searchText: (s) => `${s.name} ${s.variant} ${label(SUPPLY_CATEGORIES, s.category)} ${s.location} ${s.supplier.name}`,
     fields: [
