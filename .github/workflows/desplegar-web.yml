@@ -6,7 +6,8 @@ on:
     branches: [main]
     paths-ignore:
       - 'supabase/**'
-      - 'README.md'
+      - '**.md'
+      - 'pruebas/**'
   workflow_dispatch:
 
 permissions:
