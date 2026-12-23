@@ -308,6 +308,12 @@ export function productEditorView(id: string): HTMLElement {
       h(
         'label',
         { class: 'field check' },
+        h('input', { type: 'checkbox', checked: p.fewLeft === true, onchange: (e: Event) => (p.fewLeft = (e.target as HTMLInputElement).checked) }),
+        h('span', {}, 'Mostrar «Queda poco» en el catálogo', h('small', { class: 'muted' }, ' Para artículos de temporada o sin personalizar. Se ve al actualizar la web.'))
+      ),
+      h(
+        'label',
+        { class: 'field check' },
         h('input', { type: 'checkbox', checked: p.archived, onchange: (e: Event) => (p.archived = (e.target as HTMLInputElement).checked) }),
         h('span', {}, 'Archivado')
       ),

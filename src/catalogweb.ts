@@ -122,7 +122,7 @@ function privacyNotice(): string {
     p('Cuánto tiempo', 'Mientras haga falta para el pedido y las obligaciones legales. Puedes pedirnos antes que los borremos.') +
     p('Menores', 'Si el nombre es de un menor, el pedido debe hacerlo su padre, madre o tutor.') +
     p('Tus derechos', 'Puedes pedir ver, corregir o borrar tus datos escribiéndonos, y reclamar ante la Agencia Española de Protección de Datos (aepd.es).') +
-    p('Otros servicios', 'La página está alojada en GitHub Pages, que registra la dirección IP de las visitas. WhatsApp, Instagram y el correo tienen sus propias condiciones. No usamos cookies de seguimiento ni analítica.') +
+    p('Otros servicios', 'La página está alojada en GitHub Pages, que registra la dirección IP de las visitas. Si un producto deja elegir el tipo de letra, la vista previa la descarga de Google Fonts y Google recibe tu dirección IP. WhatsApp, Instagram y el correo tienen sus propias condiciones. No usamos cookies de seguimiento ni analítica.') +
     '</details>'
   );
 }
@@ -231,6 +231,7 @@ export async function catalogHTML(c: Catalog, assets: WebAssets, hasSite: boolea
       body += `<div class="info"><h3>${esc(e.name)}</h3>`;
       if (e.variant) body += `<p class="var">${esc(e.variant)}</p>`;
       if (e.text) body += `<p class="desc">${esc(e.text)}</p>`;
+      if (prod?.fewLeft === true) body += '<span class="badge low">Queda poco</span>';
       if (e.price) body += `<p class="price"><s class="was" hidden></s><span class="now"${c.pricesFrom ? ' data-from="1"' : ''}>${esc(e.price)}</span></p><p class="save" hidden></p>`;
       if (e.volumeText) {
         const shared = e.group && (groupCount.get(e.group) ?? 0) > 1;

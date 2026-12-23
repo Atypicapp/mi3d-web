@@ -552,6 +552,7 @@ if(cz){
 }
 update();`;
 export const EXTRA_CSS = String.raw`.badge{display:inline-block;font-size:.7rem;font-weight:700;color:var(--a);background:var(--a-soft);padding:3px 8px;border-radius:999px;margin-top:6px;align-self:flex-start}
+.badge.low{color:#9a3412;background:#ffedd5}
 .mini{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-bottom:8px;min-height:14px}
 .mini i{width:14px;height:14px;border-radius:50%;background:var(--c);display:inline-block;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
 .mini b{font-size:.72rem;color:var(--muted);font-weight:600;margin-left:2px}
