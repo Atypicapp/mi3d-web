@@ -1,7 +1,7 @@
 import { catalogue } from './data';
 import { filamentName, type Filament } from './models';
 import { list } from './store';
-import { assemblyColors } from './assembly';
+import { decodeMesh, assemblyColors } from './assembly';
 import { fileBlob, uploadBlob } from './files';
 import { uuid } from './models';
 import { allParts } from './sales';
@@ -201,17 +201,26 @@ async function previewSrc(ref: string | null | undefined, assets: WebAssets): Pr
 }
 
 export type WebCz = Record<string, any>;
+// Igual que SPIN en spin.ts (que solo se carga al publicar, porque trae el motor 3D).
+const SPIN_INFO = { n: 30, cols: 6, px: 400 };
 
-/** Montaje 3D para la web: el archivo «.i3dm» y, por cada color, la pieza personalizable a la que va. */
-async function webModel(p: Product, cz: ProductCustomization, assets: WebAssets): Promise<{ url: string; groups: { slot: string; hex: string }[] } | null> {
+/** Giro del montaje para la web: imágenes (nunca el modelo) y, por cada color, la pieza personalizable a la que va. */
+async function webModel(p: Product, cz: ProductCustomization, assets: WebAssets): Promise<{ hojas: string[][]; ini: number; groups: { slot: string; hex: string }[] } | null> {
   const a = p.assembly;
   if (!a?.meshFile.startsWith('@file:')) return null;
   const blob = await fileBlob(a.meshFile);
   // Mejor no publicar que publicar la página sin el 3D que ya tenía.
   if (!blob) throw new Error(`No se ha podido descargar el montaje 3D de «${p.name}».`);
   const colors = assemblyColors(p, a);
+  const buf = await blob.arrayBuffer();
+  const { renderSpin, startHeight, SPIN } = await import('./spin');
+  // El nombre sale del modelo, no de los píxeles: cada dispositivo los dibuja con diferencias mínimas.
+  const id = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1', buf))).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 20);
+  const mesh = decodeMesh(buf);
+  const sheets = await renderSpin(mesh);
   return {
-    url: await assets.add(new Uint8Array(await blob.arrayBuffer()), 'i3dm'),
+    ini: startHeight(mesh),
+    hojas: sheets.map((l, i) => l.map((png, j) => assets.addAs(`giro${SPIN.version}-${id}-${i}${j}.png`, png))),
     groups: a.groups.map((g, i) => ({ slot: (cz.enabled && g.materialKey && cz.slots.find((s) => s.materialKey === g.materialKey)?.id) || '', hex: colors[i] }))
   };
 }
@@ -280,7 +289,7 @@ export async function webCustomization(p: Product, assets: WebAssets): Promise<W
   }
   if (!slots.length && !texts.length && !opts.length && !model) return null;
   const out: WebCz = { slots, combos, mode: combos.length ? cz.comboMode === 'combosOnly' ? 'combos' : cz.comboMode === 'both' ? 'both' : 'free' : 'free', texts, notes: cz.askNotes, view: !customizationOf(p).enabled, opts };
-  if (model) out.model = { url: model.url, groups: model.groups.map((g) => ({ slot: valid.has(g.slot) ? g.slot : '', hex: g.hex })) };
+  if (model) out.model = { hojas: model.hojas, ini: model.ini, n: SPIN_INFO.n, cols: SPIN_INFO.cols, px: SPIN_INFO.px, groups: model.groups.map((g) => ({ slot: valid.has(g.slot) ? g.slot : '', hex: g.hex })) };
   const tv = trim(cz.overlayTextVar);
   const text = tv ? cz.texts.find((t) => trim(t.scadVar) === tv) : undefined;
   if (text) {

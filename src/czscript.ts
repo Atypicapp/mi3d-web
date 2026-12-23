@@ -1,4 +1,4 @@
-// Generado a partir de WebScript.swift (app I3D). No editar a mano: se porta tal cual.
+// Generado a partir de WebScript.swift (app I3D). La vista 3D es propia de la web (giro con imágenes).
 export const CART_JS_FULL = String.raw`var cat=CFG.cat,cur=CFG.cur,phone=CFG.phone,ig=CFG.ig,mail=CFG.mail,tag=CFG.tag,CZ=CFG.cz||{},PH=CFG.ph||{};
 var KEY='pedido:'+tag,WHO='pedido-nombre:'+tag,NOTES='pedido-notas:'+tag;
 function $(id){return document.getElementById(id);}
@@ -186,81 +186,87 @@ if(bar){
   });
 }
 
-/* ---------- Visor 3D (Three.js, solo si el producto tiene montaje) ---------- */
-var V3={r:null,scene:null,cam:null,ctl:null,mesh:null,mats:[],groups:[],url:null,raf:0,on:false},T3=null;
-function three(){
-  if(!T3)T3=Promise.all([import('three'),import('three/addons/controls/OrbitControls.js')]).then(function(m){return {T:m[0],OC:m[1].OrbitControls};});
-  return T3;
+/* ---------- Vista 3D (giro hecho con imágenes; ver src/spin.ts) ----------
+   Cada hoja trae las vistas de una altura. Sus canales R, G y B son la luz de cada
+   grupo de color: aquí se pinta cada uno con el filamento elegido. */
+var V3={box:null,cv:null,ctx:null,model:null,img:{},f:0,e:0,raf:0,on:false,auto:true,last:0,drag:null,key:'',tmp:null};
+function size3D(){V3.key='';}
+function sheet3D(l,e,cb){
+  var m=V3.model,u=m.hojas[l][e],x=V3.img[u];
+  if(!x){x=V3.img[u]={im:new Image(),ok:false,bad:false,cb:[]};
+    x.im.onload=function(){x.ok=true;x.cb.splice(0).forEach(function(f){f(true);});};
+    x.im.onerror=function(){x.bad=true;delete V3.img[u];x.cb.splice(0).forEach(function(f){f(false);});};
+    x.im.src=u;}
+  if(cb){if(x.ok)cb(true);else x.cb.push(cb);}
+  return x.ok?x.im:null;
 }
-function size3D(){if(!V3.r)return;var b=$('cz3'),w=b.clientWidth||300,h=b.clientHeight||240;V3.r.setSize(w,h,false);V3.cam.aspect=w/h;V3.cam.updateProjectionMatrix();}
-function loop3D(){if(!V3.on)return;V3.ctl.update();V3.r.render(V3.scene,V3.cam);V3.raf=requestAnimationFrame(loop3D);}
-function start3D(){if(V3.on||!V3.r)return;V3.on=true;size3D();loop3D();}
-function stop3D(){V3.on=false;cancelAnimationFrame(V3.raf);}
-function color3D(){
-  if(!V3.mesh||!S)return;
+function hexes3D(){
   var u=S.units[S.cur];
-  V3.groups.forEach(function(g,i){
+  return (V3.model.groups||[]).map(function(g){
     var hex=g.hex;
     if(g.slot){for(var j=0;j<S.cfg.slots.length;j++){var s=S.cfg.slots[j];if(s.id===g.slot){var hx=slotHex(S.cfg,u,s);if(hx)hex=hx;}}}
-    if(V3.mats[i])V3.mats[i].color.set(hex);
+    return hex;
   });
 }
-function build3D(t,buf,model,url){
-  var T=t.T,dv=new DataView(buf);
-  if(String.fromCharCode(dv.getUint8(0),dv.getUint8(1),dv.getUint8(2),dv.getUint8(3))!=='I3DM')throw new Error('formato');
-  var vc=dv.getUint32(8,true),tc=dv.getUint32(12,true),gc=dv.getUint32(16,true);
-  var mn=[dv.getFloat32(20,true),dv.getFloat32(24,true),dv.getFloat32(28,true)],mx=[dv.getFloat32(32,true),dv.getFloat32(36,true),dv.getFloat32(40,true)];
-  var o=44,groups=[];
-  for(var i=0;i<gc;i++){groups.push([dv.getUint32(o,true),dv.getUint32(o+4,true)]);o+=12;}
-  var q=new Uint16Array(buf,o,vc*3);o+=vc*6;while(o%4)o++;
-  var idx=new Uint32Array(buf,o,tc*3),pos=new Float32Array(vc*3);
-  for(var n=0;n<vc*3;n++){var k=n%3;pos[n]=mn[k]+q[n]/65535*(mx[k]-mn[k]);}
-  var g=new T.BufferGeometry();
-  g.setAttribute('position',new T.BufferAttribute(pos,3));
-  g.setIndex(new T.BufferAttribute(idx,1));
-  g.computeVertexNormals();
-  groups.forEach(function(gr,i){g.addGroup(gr[0]*3,gr[1]*3,i);});
-  g.computeBoundingBox();var c=new T.Vector3();g.boundingBox.getCenter(c);g.translate(-c.x,-c.y,-c.z);
-  g.rotateX(-Math.PI/2); /* el .3mf tiene la Z hacia arriba */
-  g.computeBoundingSphere();var R=g.boundingSphere.radius||1;
-  var mats=groups.map(function(){return new T.MeshStandardMaterial({color:0xcccccc,roughness:0.55,metalness:0.02,side:T.DoubleSide});});
-  if(!V3.r){
-    var box=$('cz3');
-    V3.r=new T.WebGLRenderer({antialias:true,alpha:true});
-    V3.r.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
-    box.appendChild(V3.r.domElement);
-    V3.scene=new T.Scene();
-    V3.cam=new T.PerspectiveCamera(35,1,0.1,1000);
-    V3.scene.add(V3.cam);
-    V3.scene.add(new T.HemisphereLight(0xffffff,0x9a9a9a,1.5));
-    var d1=new T.DirectionalLight(0xffffff,1.7);d1.position.set(1,1.3,1.6);V3.cam.add(d1);
-    var d2=new T.DirectionalLight(0xffffff,0.55);d2.position.set(-1.4,-0.3,0.5);V3.cam.add(d2);
-    V3.ctl=new t.OC(V3.cam,V3.r.domElement);
-    V3.ctl.enableDamping=true;V3.ctl.enablePan=false;V3.ctl.autoRotate=true;V3.ctl.autoRotateSpeed=1.4;
-    V3.ctl.addEventListener('start',function(){V3.ctl.autoRotate=false;});
-    if(window.ResizeObserver)new ResizeObserver(size3D).observe(box);else window.addEventListener('resize',size3D);
+function draw3D(){
+  if(!S||!V3.model)return;
+  var m=V3.model,n=m.n,f=((Math.round(V3.f)%n)+n)%n,e=V3.e,hx=hexes3D(),key=[f,e,hx.join()].join('|');
+  if(key===V3.key)return;
+  var ims=[];
+  for(var l=0;l<m.hojas.length;l++){var im=sheet3D(l,e);if(!im){sheet3D(l,e,function(){V3.key='';});return;}ims.push(im);}
+  V3.key=key;
+  var z=m.px,sx=(f%m.cols)*z,sy=Math.floor(f/m.cols)*z,out=null,o=null,t=V3.tmp;
+  for(l=0;l<ims.length;l++){
+    t.clearRect(0,0,z,z);t.drawImage(ims[l],sx,sy,z,z,0,0,z,z);
+    var im2=t.getImageData(0,0,z,z),d=im2.data,c=[0,1,2].map(function(k){return rgb(hx[l*3+k])||[0,0,0];});
+    if(!out){out=V3.ctx.createImageData(z,z);o=out.data;}
+    /* La hoja se guarda con la mitad de luz (2^(1/2,2) = 1,37); 1,29 deja la cara de arriba en el color real. */
+    for(var p=0;p<d.length;p+=4){
+      if(!d[p+3])continue;
+      var r=d[p]*0.00505,g=d[p+1]*0.00505,b=d[p+2]*0.00505;
+      o[p]+=c[0][0]*r+c[1][0]*g+c[2][0]*b;o[p+1]+=c[0][1]*r+c[1][1]*g+c[2][1]*b;o[p+2]+=c[0][2]*r+c[1][2]*g+c[2][2]*b;o[p+3]=d[p+3];
+    }
   }
-  if(V3.mesh){V3.scene.remove(V3.mesh);V3.mesh.geometry.dispose();V3.mats.forEach(function(m){m.dispose();});}
-  V3.mesh=new T.Mesh(g,mats);V3.mats=mats;V3.groups=model.groups||[];V3.url=url;
-  V3.scene.add(V3.mesh);
-  V3.cam.near=R/100;V3.cam.far=R*60;V3.cam.position.set(0,R*0.7,R*2.7);V3.cam.updateProjectionMatrix();
-  V3.ctl.target.set(0,0,0);V3.ctl.minDistance=R*0.9;V3.ctl.maxDistance=R*7;V3.ctl.autoRotate=true;V3.ctl.update();
+  V3.ctx.putImageData(out,0,0);
+}
+function loop3D(t){
+  if(!V3.on)return;
+  if(V3.auto&&V3.last)V3.f+=Math.min(100,t-V3.last)*V3.model.n/16000;
+  V3.last=t;draw3D();V3.raf=requestAnimationFrame(loop3D);
+}
+function start3D(){if(V3.on||!V3.model)return;V3.on=true;V3.last=0;V3.raf=requestAnimationFrame(loop3D);}
+function stop3D(){V3.on=false;cancelAnimationFrame(V3.raf);}
+function color3D(){V3.key='';}
+function setup3D(){
+  if(V3.cv)return;
+  var box=V3.box=$('cz3'),cv=V3.cv=document.createElement('canvas');box.appendChild(cv);
+  cv.tabIndex=0;cv.setAttribute('role','img');cv.setAttribute('aria-label','Vista 3D. Gírala con las flechas.');
+  V3.ctx=cv.getContext('2d');V3.tmp=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+  cv.addEventListener('pointerdown',function(e){V3.auto=false;V3.drag={x:e.clientX,y:e.clientY,f:V3.f,e:V3.e};if(cv.setPointerCapture)cv.setPointerCapture(e.pointerId);});
+  cv.addEventListener('pointermove',function(e){var g=V3.drag;if(!g)return;var w=box.clientWidth||300;
+    V3.f=g.f-(e.clientX-g.x)/w*V3.model.n*0.75;
+    V3.e=Math.max(0,Math.min(V3.model.hojas[0].length-1,g.e+Math.round((e.clientY-g.y)/70)));});
+  function end(){V3.drag=null;}
+  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+  cv.addEventListener('keydown',function(e){var k=e.key,H=V3.model.hojas[0].length-1;
+    if(k==='ArrowLeft')V3.f--;else if(k==='ArrowRight')V3.f++;else if(k==='ArrowUp')V3.e=Math.min(H,V3.e+1);else if(k==='ArrowDown')V3.e=Math.max(0,V3.e-1);else return;
+    V3.auto=false;e.preventDefault();});
 }
 function show3D(cfg){
-  var box=$('cz3');
-  if(!box||!cfg.model||!/^https?:$/.test(location.protocol))return false;
+  var box=$('cz3'),model=cfg.model;
+  if(!box||!model||!model.hojas)return false;
+  setup3D();
   box.hidden=false;box.classList.add('loading');$('czh3').hidden=false;
-  var model=cfg.model,url=model.url,want=S;
-  three().then(function(t){
-    if(V3.url===url&&V3.mesh)return;
-    return fetch(url).then(function(r){if(!r.ok)throw new Error('http');return r.arrayBuffer();}).then(function(buf){build3D(t,buf,model,url);});
-  }).then(function(){
-    if(S!==want)return;
-    box.classList.remove('loading');color3D();start3D();
-  }).catch(function(){
-    box.hidden=true;box.classList.remove('loading');$('czh3').hidden=true;
-    if(S===want)show2D(true);
-  });
+  if(V3.model!==model){V3.model=model;V3.f=0;V3.e=model.ini;V3.img={};V3.cv.width=V3.cv.height=V3.tmp.canvas.width=V3.tmp.canvas.height=model.px;}
+  V3.key='';V3.auto=!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches);
+  var want=S,left=model.hojas.length,bad=false;
+  model.hojas.forEach(function(_,l){sheet3D(l,model.ini,function(ok){
+    if(!ok)bad=true;
+    if(--left||S!==want)return;
+    box.classList.remove('loading');
+    if(bad){box.hidden=true;$('czh3').hidden=true;S.has3D=false;V3.model=null;show2D(true);return;}
+    if(!S.ph&&!$('czpv').hidden)start3D();
+  });});
   return true;
 }
 
@@ -630,7 +636,7 @@ body.lock{overflow:hidden}
 .cz-add{width:100%;padding:14px;font-size:1rem}
 .cz3{position:absolute;inset:0}
 .cz3[hidden]{display:none}
-.cz3 canvas{width:100%!important;height:100%!important;max-width:none;max-height:none;touch-action:none;display:block}
+.cz3 canvas{width:100%!important;height:100%!important;max-width:none;max-height:none;object-fit:contain;touch-action:none;cursor:grab;display:block}
 .cz3.loading::after{content:"Cargando 3D…";position:absolute;inset:auto 0 12px;text-align:center;color:var(--muted);font-size:.8rem}
 .cz-prev{position:relative}
 .cz-prev[hidden]{display:none}
@@ -699,7 +705,7 @@ export const SHEET_HTML = String.raw`<div id="cz" class="cz" hidden role="dialog
     <div class="cz-scroll" id="czs">
       <div class="cz-pw" id="czp">
         <div class="cz-view" id="czv" hidden role="tablist"><button type="button" role="tab" data-v="d" class="on" id="czvd">Diseño</button><button type="button" role="tab" data-v="f" id="czvf">Fotos reales</button></div>
-        <div class="cz-prev" id="czpv"><div class="cz3" id="cz3" hidden></div><canvas id="czc"></canvas><img id="czi" alt="" hidden><p class="cz-h3" id="czh3" hidden>Arrastra para girar · pellizca para acercar</p></div>
+        <div class="cz-prev" id="czpv"><div class="cz3" id="cz3" hidden></div><canvas id="czc"></canvas><img id="czi" alt="" hidden><p class="cz-h3" id="czh3" hidden>Arrastra para girar</p></div>
         <div class="cz-gal" id="czg" hidden></div>
       </div>
       <div id="czu"></div>

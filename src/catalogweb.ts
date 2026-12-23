@@ -48,6 +48,12 @@ export class WebAssets {
     return this.prefix + name;
   }
 
+  /** Archivo con nombre propio (para lo que no sale igual en todos los dispositivos). */
+  addAs(name: string, bytes: Uint8Array): string {
+    this.files.set(`assets/${name}`, bytes);
+    return `${this.prefix}assets/${name}`;
+  }
+
   /** Imagen guardada (referencia a Storage) → archivo de la web. Devuelve null si no hay imagen o no se pudo leer. */
   async image(ref: string | null | undefined, maxSide: number, quality = 0.72): Promise<string | null> {
     try {
@@ -116,7 +122,7 @@ function privacyNotice(): string {
     p('Cuánto tiempo', 'Mientras haga falta para el pedido y las obligaciones legales. Puedes pedirnos antes que los borremos.') +
     p('Menores', 'Si el nombre es de un menor, el pedido debe hacerlo su padre, madre o tutor.') +
     p('Tus derechos', 'Puedes pedir ver, corregir o borrar tus datos escribiéndonos, y reclamar ante la Agencia Española de Protección de Datos (aepd.es).') +
-    p('Otros servicios', 'La página está alojada en GitHub Pages, que registra la dirección IP de las visitas, y la vista 3D se descarga de jsDelivr. WhatsApp, Instagram y el correo tienen sus propias condiciones. No usamos cookies de seguimiento ni analítica.') +
+    p('Otros servicios', 'La página está alojada en GitHub Pages, que registra la dirección IP de las visitas. WhatsApp, Instagram y el correo tienen sus propias condiciones. No usamos cookies de seguimiento ni analítica.') +
     '</details>'
   );
 }
@@ -153,9 +159,6 @@ function scriptTag(catTitle: string, cz: Record<string, WebCz> = {}, ph: Record<
   const json = JSON.stringify(cfg).replace(/<\//g, '<\\/');
   return `(function(){var CFG=${json};\n${CART_JS_FULL}\n})();`;
 }
-
-// El visor 3D de la página carga Three.js desde jsDelivr, igual que en la app de iPhone.
-const THREE_MAP = '<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>';
 
 function page(title: string, accent: string, body: string, script: string, head = ''): string {
   return `<!DOCTYPE html>
@@ -257,8 +260,7 @@ export async function catalogHTML(c: Catalog, assets: WebAssets, hasSite: boolea
     if (Object.keys(custom).length) body += SHEET_HTML;
   }
   if (c.orderForm || promos.length) script = scriptTag(catalogTitle(c), c.orderForm ? custom : {}, {});
-  const uses3D = c.orderForm && Object.values(custom).some((x) => x.model);
-  return page(catalogTitle(c) + (s.studioName ? ` · ${s.studioName}` : ''), accentOf(), body, script, uses3D ? THREE_MAP : '');
+    return page(catalogTitle(c) + (s.studioName ? ` · ${s.studioName}` : ''), accentOf(), body, script);
 }
 
 /** Portada del estudio con todos los catálogos publicados. */

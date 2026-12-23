@@ -152,6 +152,14 @@ async function uploadAssets(assets: WebAssets, c: WebConfig, onProgress: Progres
   await worker(); // de una en una: GitHub rechaza (409) varios cambios a la vez en el mismo repositorio
 }
 
+/** Los catálogos llevaban antes el modelo 3D entero («.i3dm»). Con todos ya actualizados, sobra. */
+async function removeOldModels(c: WebConfig): Promise<void> {
+  const r = await gh(`/repos/${c.owner}/${c.repo}/git/trees/HEAD?recursive=1`, 'GET', c.token);
+  if (!r.ok) return;
+  const { tree } = (await r.json()) as { tree: { path: string }[] };
+  for (const f of tree) if (/^assets\/[0-9a-f]+\.i3dm$/.test(f.path)) await remove(f.path, 'Quitar modelo 3D', c);
+}
+
 const visibleCatalogs = (list: Catalog[]): Catalog[] =>
   list
     .filter((c) => c.publishedURL && !c.archived)
@@ -210,6 +218,8 @@ export async function republishAll(onProgress: Progress = () => undefined): Prom
     n++;
   }
   await uploadSiteIndex(undefined, onProgress);
+  onProgress('Quitando los modelos 3D antiguos…');
+  await removeOldModels(needConfig());
   return n;
 }
 
