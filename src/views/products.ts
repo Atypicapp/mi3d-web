@@ -1,4 +1,5 @@
 import { removeWithUndo } from '../undo';
+import { quickBar } from '../quick';
 import { catalogue } from '../data';
 import { compute, productCost } from '../engine';
 import { uuid } from '../models';
@@ -27,15 +28,19 @@ export function productsView(): HTMLElement {
     }
     for (const p of items) {
       const low = p.lowStockThreshold > 0 && p.stock <= p.lowStockThreshold;
-      body.append(
+      const row =
         h(
           'a',
           { class: 'row', href: `#/inventario/productos/${p.id}` },
           p.photo ? imageEl(p.photo, 'thumb') : h('span', { class: 'thumb empty' }, '📦'),
           h('span', { class: 'row-main' }, h('strong', {}, productName(p)), h('small', {}, [p.sku, p.variant, p.category].filter(Boolean).join(' · ') || 'Sin referencia')),
           h('span', { class: low ? 'row-side warn' : 'row-side' }, h('strong', {}, eur(p.salePrice)), h('small', {}, `Stock ${num(p.stock, 0)}`))
-        )
-      );
+        );
+      body.append(h('div', { class: 'row-group' }, row, quickBar('product', p, productOf, [
+        { text: '1 vendido', change: (c) => ({ stock: Math.max(0, c.stock - 1), soldCount: c.soldCount + 1 }), done: `Vendido 1: ${productName(p)}` },
+        { text: 'Stock −1', change: (c) => ({ stock: Math.max(0, c.stock - 1) }), done: `${productName(p)}: 1 menos` },
+        { text: 'Stock +1', change: (c) => ({ stock: c.stock + 1 }), done: `${productName(p)}: 1 más` }
+      ], paint)));
     }
   };
 

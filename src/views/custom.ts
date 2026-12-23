@@ -1,5 +1,5 @@
 import { catalogue } from '../data';
-import { filamentName, uuid } from '../models';
+import { filamentName, isLowStock, uuid, type Filament } from '../models';
 import { isLoaded, list, save } from '../store';
 import { h, toNum } from '../ui';
 import { imageEl, uploadBlob } from '../files';
@@ -20,6 +20,7 @@ export function customEditorView(id: string): HTMLElement {
   const cz: ProductCustomization = customizationOf(p as never);
   const filaments = catalogue().filaments.filter((f) => !f.archived).sort((a, b) => filamentName(a).localeCompare(filamentName(b), 'es'));
   const palettes = list('palette');
+  const low = (f: Filament): string => (isLowStock(f) ? ' · Queda poco' : '');
   const msg = h('p', { class: 'muted' });
   const body = h('div', { class: 'stack' });
 
@@ -34,8 +35,8 @@ export function customEditorView(id: string): HTMLElement {
     s.value = get();
     return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), s);
   };
-  const slotChoices = (sl: ColorSlot): [string, string][] => slotOptions(sl).map((f): [string, string] => [f.id, filamentName(f)]);
-  const filamentOptions = (): [string, string][] => [['', '— Ninguno —'], ...filaments.map((f): [string, string] => [f.id, filamentName(f)])];
+  const slotChoices = (sl: ColorSlot): [string, string][] => slotOptions(sl).map((f): [string, string] => [f.id, filamentName(f) + low(f)]);
+  const filamentOptions = (): [string, string][] => [['', '— Ninguno —'], ...filaments.map((f): [string, string] => [f.id, filamentName(f) + low(f)])];
 
   // -- Piezas de color --------------------------------------------------------------------------
   const slotCard = (s: ColorSlot, i: number): HTMLElement => {
@@ -55,7 +56,7 @@ export function customEditorView(id: string): HTMLElement {
                     const on = (e.target as HTMLInputElement).checked;
                     s.filamentIDs = on ? [...s.filamentIDs, f.id] : s.filamentIDs.filter((x) => x !== f.id);
                   } }),
-                  h('span', {}, filamentName(f)))),
+                  h('span', {}, filamentName(f), isLowStock(f) ? h('small', { class: 'warn' }, ' · Queda poco') : null))),
                 ...(palettes.length ? [h('h4', {}, 'Paletas')] : []),
                 ...palettes.map((d) => h('label', { class: 'field check' },
                   h('input', { type: 'checkbox', checked: s.paletteIDs.includes(d.id), onchange: (e: Event) => {

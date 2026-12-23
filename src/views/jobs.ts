@@ -1,3 +1,5 @@
+import { newProduct } from '../sales';
+import { toast } from '../toast';
 import { removeWithUndo } from '../undo';
 import { pickSlicerFile } from './slicer';
 import { catalogue } from '../data';
@@ -309,6 +311,15 @@ export function jobEditorView(id: string): HTMLElement {
     );
   }
 
+  const createProduct = async () => {
+    if (list('product').some((d) => d.data.jobID === job.id) && !confirm('Ya hay un producto con este cálculo. ¿Crear otro?')) return;
+    await save('job', job, job.id);
+    const product = { ...newProduct(), name: job.name.trim() || 'Producto nuevo', jobID: job.id, photo: job.thumbnail ?? null, salePrice: Math.round(compute(job, catalogue()).grossPerPiece * 100) / 100 };
+    await save('product', product, product.id);
+    toast('Producto creado. Revisa la foto y el precio.');
+    location.hash = `#/inventario/productos/${product.id}`;
+  };
+
   const printerOptions = [{ value: '', label: 'Sin impresora' }].concat(cat.printers.map((p) => ({ value: p.id, label: p.name || p.model })));
   const durationNote = h('small', { class: 'muted' }, duration(job.printMinutes));
 
@@ -317,6 +328,7 @@ export function jobEditorView(id: string): HTMLElement {
     { 'data-editor': '1' },
     h('header', { class: 'page-head' }, h('a', { class: 'btn', href: '#/calcular' }, '‹ Cálculos'), headPrice, h('div', { class: 'head-actions' }, ...actions)),
     h('h1', { class: 'solo' }, stored ? job.name || 'Cálculo' : 'Nuevo cálculo'),
+    h('button', { class: 'btn block', type: 'button', onclick: () => void createProduct() }, 'Crear producto con este cálculo'),
     h('div', { class: 'card form' },
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Nombre'),
         h('input', { type: 'text', value: job.name, oninput: (e: Event) => (job.name = (e.target as HTMLInputElement).value) })),

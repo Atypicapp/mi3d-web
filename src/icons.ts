@@ -6,6 +6,8 @@ const PATHS: Record<string, string> = {
   inventario: '<path d="m3.5 7.5 8.5-4.5 8.5 4.5v9L12 21l-8.5-4.5z"/><path d="m3.5 7.5 8.5 4.5 8.5-4.5M12 12v9"/>',
   mas: '<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',
   cobros: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 12h.01M17.5 12h.01"/>',
+  plan: '<path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
+  paletas: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.9 2-2 0-.6-.2-1-.6-1.4-.3-.4-.5-.8-.5-1.3 0-1 .9-1.8 2-1.8h2.3c2.1 0 3.8-1.7 3.8-3.9C21 6.300 17 3 12 3Z"/><circle cx="7.500" cy="11" r="1.200"/><circle cx="10" cy="7.300" r="1.200"/><circle cx="15" cy="7.500" r="1.200"/>',
   cola: '<g transform="translate(0 -1)"><path d="M4 6h16M4 11h7M4 16h5"/><circle cx="16" cy="16" r="4"/><path d="M16 14v2l1.4 1"/></g>',
   resumen: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
   catalogos: '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/>',

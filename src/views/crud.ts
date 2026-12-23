@@ -1,6 +1,7 @@
 import { list, save } from '../store';
 import { removeWithUndo } from '../undo';
 import { h, norm, openForm, type Field } from '../ui';
+import { quickBar, type QuickAction } from '../quick';
 import { sortableTable, viewSwitch, type Column, type TableSort } from './table';
 
 export interface RowInfo {
@@ -29,6 +30,8 @@ export interface CrudConfig<T extends { id: string; archived?: boolean }> {
   create?: () => T;
   /** Columnas para verlo como tabla en tablet y ordenador. */
   columns?: Column<T>[];
+  /** Botones de un toque en cada fila. */
+  quick?: (item: T) => QuickAction<T>[];
 }
 
 /** Vista genérica de lista + alta + edición + borrado, con buscador. */
@@ -47,6 +50,11 @@ export function crudView<T extends { id: string; archived?: boolean }>(cfg: Crud
       onDelete: () => removeWithUndo(item.id, `Borrado: ${cfg.row(item).title}`)
     });
 
+  const quick = (item: T): HTMLElement | null => {
+    const actions = cfg.quick?.(item) ?? [];
+    return actions.length ? quickBar(cfg.kind, item, cfg.of, actions, () => paint()) : null;
+  };
+
   const paint = () => {
     const q = norm(state.q);
     let items = all.filter((i) => (cfg.hasArchive ? Boolean(i.archived) === state.archived : true));
@@ -60,12 +68,14 @@ export function crudView<T extends { id: string; archived?: boolean }>(cfg: Crud
     const table = Boolean(mode?.table());
     body.classList.toggle('as-table', table);
     if (table && cfg.columns) {
-      body.append(sortableTable(cfg.columns, items, sort, edit, paint));
+      const columns = cfg.quick ? [...cfg.columns, { title: 'Rápido', cell: (i: T) => quick(i) ?? '', value: () => 0 }] : cfg.columns;
+      body.append(sortableTable(columns, items, sort, edit, paint));
       return;
     }
     for (const item of items) {
       const r = cfg.row(item);
-      body.append(
+      const bar = quick(item);
+      const row =
         h(
           'button',
           {
@@ -82,8 +92,8 @@ export function crudView<T extends { id: string; archived?: boolean }>(cfg: Crud
             r.bar !== undefined ? h('span', { class: r.warn ? 'bar warn' : 'bar' }, h('i', { style: `width:${Math.round(r.bar * 100)}%` })) : null
           ),
           r.side ? h('span', { class: r.warn ? 'row-side warn' : 'row-side' }, r.side) : null
-        )
-      );
+        );
+      body.append(bar ? h('div', { class: 'row-group' }, row, bar) : row);
     }
   };
 

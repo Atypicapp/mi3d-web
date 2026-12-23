@@ -11,34 +11,9 @@ import { compute, productCost } from '../engine';
 import { clientName, clientOf, label, nowIso, uuid } from '../models';
 import { applyInvOps, changeStatus, saveOrder, type InvOps } from '../orderops';
 import { estimatedPrintDate } from '../queue';
-import {
-  DISCOUNT_KINDS,
-  DOC_TITLES,
-  NEXT_STATUS,
-  ORDER_STATUSES,
-  PAYMENT_KINDS,
-  PAYMENT_METHODS,
-  PRIORITIES,
-  documentNumber,
-  fmtDate,
-  isOpenStatus,
-  itemTotal,
-  newItem,
-  newOrder,
-  orderOf,
-  productName,
-  productOf,
-  totals,
-  volumeGroupOf,
-  allParts,
-  type DocKind,
-  type Order,
-  type OrderCharge,
-  type OrderItem,
-  type Payment
-} from '../sales';
+import { DISCOUNT_KINDS, DOC_TITLES, NEXT_STATUS, ORDER_STATUSES, PAYMENT_KINDS, PAYMENT_METHODS, PRIORITIES, documentNumber, fmtDate, isOpenStatus, itemTotal, newItem, newOrder, orderOf, productName, productOf, totals, volumeGroupOf, allParts, type DocKind, type Order, type OrderCharge, type OrderItem, type Payment, isExpiredQuote, validUntil } from '../sales';
 import { sortableTable, viewSwitch, type TableSort } from './table';
-import { priorityBadge, statusBadge } from './status';
+import { expiredBadge, priorityBadge, statusBadge } from './status';
 import { effectiveUnitPrice } from '../promos';
 import { isLoaded, list } from '../store';
 import { eur, h, norm, num, toNum } from '../ui';
@@ -96,7 +71,7 @@ export function ordersView(): HTMLElement {
         { title: 'Número', cell: (o) => documentNumber('quote', o, s), value: (o) => o.number },
         { title: 'Título', cell: (o) => o.title, value: (o) => o.title },
         { title: 'Cliente', cell: (o) => cname(o), value: (o) => cname(o) },
-        { title: 'Estado', cell: (o) => statusBadge(o.status), value: (o) => statusLabel(o.status) },
+        { title: 'Estado', cell: (o) => h('span', { class: 'row-tags' }, statusBadge(o.status), expiredBadge(o)), value: (o) => statusLabel(o.status) },
         { title: 'Entrega', cell: (o) => (o.dueDate ? fmtDate(o.dueDate) : ''), value: (o) => o.dueDate ?? '' },
         { title: 'Total', num: true, cell: (o) => eur(totals(o).total), value: (o) => totals(o).total },
         { title: 'Pendiente', num: true, cell: (o) => (o.status === 'cancelled' ? '' : eur(totals(o).pending)), value: (o) => (o.status === 'cancelled' ? 0 : totals(o).pending) }
@@ -114,7 +89,7 @@ export function ordersView(): HTMLElement {
             { class: 'row-main' },
             h('strong', {}, `${documentNumber('quote', o, s)} · ${o.title || cname(o)}`),
             h('small', {}, [cname(o), o.dueDate ? `entrega ${fmtDate(o.dueDate)}` : ''].filter(Boolean).join(' · ')),
-            h('span', { class: 'row-tags' }, statusBadge(o.status), priorityBadge(o))
+            h('span', { class: 'row-tags' }, statusBadge(o.status), expiredBadge(o), priorityBadge(o))
           ),
           h('span', { class: 'row-side' }, h('strong', {}, eur(t.total)), t.pending > 0.004 && o.status !== 'cancelled' ? h('small', { class: 'warn' }, `Pendiente ${eur(t.pending)}`) : t.fullyPaid ? h('small', { class: 'ok' }, 'Pagado') : null)
         )
@@ -375,6 +350,11 @@ export function orderEditorView(id: string): HTMLElement {
   if (stored && o.status !== 'cancelled' && o.status !== 'delivered') {
     statusButtons.push(h('button', { class: 'btn block danger', type: 'button', onclick: async () => { if (confirm('¿Cancelar este pedido?')) { changeStatus(o, 'cancelled', ops); await persist(); } } }, 'Cancelar pedido'));
   }
+
+  if (stored && o.status === 'cancelled') {
+    statusButtons.push(h('button', { class: 'btn block', type: 'button', onclick: async () => { changeStatus(o, 'quote', ops); o.cancelledDate = null; await persist(); } }, 'Reabrir como presupuesto'));
+  }
+  if (stored && isExpiredQuote(o)) statusButtons.unshift(h('p', { class: 'warn' }, `Presupuesto caducado el ${fmtDate(validUntil(o))}. Si lo aceptan igual, márcalo como aceptado.`));
 
   const docLinks: HTMLElement[] = [];
   if (stored) {

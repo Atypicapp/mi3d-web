@@ -349,6 +349,8 @@ export function documentNumber(kind: DocKind, o: Order, s: StudioSettings): stri
 export const fmtDate = (iso?: string | null): string =>
   iso ? new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
 
+export const isExpiredQuote = (o: Order): boolean => o.status === 'quote' && new Date(validUntil(o)).getTime() < new Date().setHours(0, 0, 0, 0);
+
 export const validUntil = (o: Order): string => {
   const d = new Date(o.quoteDate);
   d.setDate(d.getDate() + (o.validityDays || 0));
