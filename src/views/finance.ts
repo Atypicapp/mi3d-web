@@ -85,7 +85,8 @@ export function summaryView(): HTMLElement {
       h('button', { class: 'btn small', type: 'button', onclick: () => { state.date = shiftDate(state.kind, state.date, 1); paint(); } }, '›')
     );
 
-    const line = (t: string, v: number, cls = 'line') => h('div', { class: cls }, h('span', {}, t), h(cls === 'line total' ? 'strong' : 'span', {}, eur(v)));
+    const line = (t: string, v: number, explain = '', cls = 'line') => h('div', { class: cls }, h('span', {}, t, explain ? h('small', {}, explain) : null), h(cls === 'line total' ? 'strong' : 'span', {}, eur(v)));
+    const cifra = (t: string, v: string, explain: string, cls = '') => h('div', { class: 'cifra' }, h('span', {}, t), h('strong', { class: cls }, v), h('p', { class: 'explain' }, explain));
     const maxCat = Math.max(...f.byCategory.map((c) => c.amount), 1);
 
     // Barras por mes del año del periodo
@@ -98,19 +99,25 @@ export function summaryView(): HTMLElement {
     const maxM = Math.max(...months.map((m) => Math.max(m.sales, m.cost)), 1);
 
     body.replaceChildren(
-      h(
-        'div',
-        { class: 'card' },
-        line('Ventas (sin IVA)', f.salesBase),
-        line('Coste de producción', -f.productionCost),
-        line('Beneficio bruto', f.grossProfit, 'line total'),
-        line('Gastos (sin IVA)', -f.expensesBase),
-        line('Beneficio neto', f.netProfit, 'line total'),
-        h('div', { class: 'line' }, h('span', {}, 'Pedidos del periodo'), h('span', {}, String(f.orders.length))),
-        f.salesBase > 0 ? h('div', { class: 'line' }, h('span', {}, 'Margen bruto'), h('span', {}, `${num((f.grossProfit / f.salesBase) * 100, 0)} %`)) : null
-      ),
-      h('h3', {}, 'IVA'),
-      h('div', { class: 'card' }, line('IVA repercutido (ventas)', f.vatCharged), line('IVA soportado (gastos)', f.vatPaid), line('Saldo a ingresar', f.vatBalance, 'line total')),
+      h('div', { class: 'cifras' },
+        cifra('Ventas', eur(f.salesBase), `${f.orders.length} ${f.orders.length === 1 ? 'pedido aceptado' : 'pedidos aceptados'} en el periodo, sin IVA.`),
+        cifra('Beneficio neto', eur(f.netProfit), 'Lo que queda después de producir y pagar gastos.', f.netProfit < 0 ? 'down' : f.netProfit > 0 ? 'up' : ''),
+        f.salesBase > 0 ? cifra('Margen bruto', `${num((f.grossProfit / f.salesBase) * 100, 0)} %`, 'De cada 100 € vendidos, lo que queda tras producir.') : null),
+      h('div', { class: 'dos' },
+        h('div', {},
+          h('h3', {}, 'De dónde sale el beneficio'),
+          h('div', { class: 'card' },
+            line('Ventas', f.salesBase, 'Sin IVA'),
+            line('Coste de producción', -f.productionCost, 'Material, luz, máquina y mano de obra de esos pedidos'),
+            line('Beneficio bruto', f.grossProfit, 'Ventas menos producción', 'line total'),
+            line('Gastos', -f.expensesBase, 'Fijos y puntuales del periodo, sin IVA'),
+            line('Beneficio neto', f.netProfit, 'Beneficio bruto menos gastos', 'line total'))),
+        h('div', {},
+          h('h3', {}, 'IVA'),
+          h('div', { class: 'card' },
+            line('IVA repercutido', f.vatCharged, 'El que has cobrado en tus ventas'),
+            line('IVA soportado', f.vatPaid, 'El que has pagado en tus gastos'),
+            line('Saldo', f.vatBalance, f.vatBalance >= 0 ? 'A ingresar: cobrado menos pagado' : 'A tu favor: has pagado más del que has cobrado', 'line total')))),
       ...(f.byCategory.length ? [h('h3', {}, 'Gastos por categoría')] : []),
       ...f.byCategory.map((c) =>
         h('div', { class: 'row static' }, h('span', { class: 'row-main' }, h('strong', {}, label(EXPENSE_CATEGORIES, c.category)), h('span', { class: 'bar' }, h('i', { style: `width:${Math.round((c.amount / maxCat) * 100)}%` }))), h('span', { class: 'row-side' }, eur(c.amount)))
@@ -128,7 +135,7 @@ export function summaryView(): HTMLElement {
           )
         )
       ),
-      h('p', { class: 'muted' }, 'Naranja: ventas sin IVA. Gris: coste de producción y gastos sin IVA.'),
+      h('p', { class: 'explain' }, h('i', { class: 'key b-sales' }), 'Ventas sin IVA   ', h('i', { class: 'key b-cost' }), 'Producción y gastos sin IVA'),
       h(
         'button',
         {

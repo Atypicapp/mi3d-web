@@ -1,9 +1,10 @@
+import { removeWithUndo } from '../undo';
 import { allCatalogs, catalogOf, catalogTitle, newCatalog, productsById, type Catalog } from '../catalogs';
 import { jpegFlat } from '../catalogweb';
 import { imageEl, uploadBlob } from '../files';
 import { isConfigured, publishCatalog, republishAll, siteURL, unpublishCatalog } from '../publish';
 import { productName } from '../sales';
-import { get, isLoaded, remove, save } from '../store';
+import { get, isLoaded, save } from '../store';
 import { h, lock, norm } from '../ui';
 import { catalogLink, QR_LABELS } from '../catalogs';
 import { qrPng, qrSvg } from '../qr';
@@ -314,7 +315,7 @@ export function catalogEditorView(id: string): HTMLElement {
         type: 'button',
         onclick: async () => {
           if (!confirm('¿Borrar este catálogo de Mi3D? Si está publicado, primero retíralo de la web.')) return;
-          await remove(c.id);
+          await removeWithUndo(c.id, 'Catálogo borrado');
           location.hash = '#/mas/catalogos';
         }
       }, 'Borrar catálogo'),

@@ -1,0 +1,120 @@
+/* Colores y materiales de cada apariencia.
+   <html data-estilo="cristal|normal" data-tema="claro|oscuro">: lo ponen index.html al abrir y
+   src/apariencia.ts al cambiarlo. El color del estudio (--accent, --fill…) lo calcula
+   src/studios.ts para que siempre se lea bien. */
+:root {
+  color-scheme: light;
+  --bg: #f4f4f6;
+  --lienzo: var(--bg);
+  --surface: #ffffff;
+  --field: #f1f2f5;
+  --raised: #ffffff;
+  --sheet: #f7f7f9;
+  --text: #15181d;
+  --muted: #565c66;
+  --line: rgba(30, 34, 46, 0.13);
+  --edge: 1px solid rgba(30, 34, 46, 0.1);
+  --soft: rgba(30, 34, 46, 0.07);
+  --hover: rgba(30, 34, 46, 0.05);
+  --accent: #a84a06;
+  --accent-soft: rgba(242, 140, 40, 0.15);
+  --fill: #f28c28;
+  --accent-text: #140d06;
+  --danger: #b3221b;
+  --good: #14703b;
+  --blue: #1b5fae;
+  --violet: #6d3bb5;
+  --amber: #8a4b00;
+  --shadow: 0 1px 2px rgba(20, 24, 40, 0.05), 0 4px 14px rgba(20, 24, 40, 0.05);
+  --blur: none;
+  --radius: 18px;
+  --glass: #ffffff;
+  --glass-border: rgba(30, 34, 46, 0.12);
+  --glass-shine: transparent;
+  --glass-shadow: 0 2px 6px rgba(20, 24, 40, 0.08), 0 12px 32px rgba(20, 24, 40, 0.16);
+  --blur-bar: none;
+}
+:root[data-tema='oscuro'] {
+  color-scheme: dark;
+  --bg: #0e1013;
+  --surface: #1a1d22;
+  --field: #252931;
+  --raised: #3a404b;
+  --sheet: #15181c;
+  --text: #f3f4f6;
+  --muted: #a6adb8;
+  --line: rgba(220, 226, 240, 0.15);
+  --edge: 1px solid rgba(220, 226, 240, 0.09);
+  --soft: rgba(220, 226, 240, 0.1);
+  --hover: rgba(220, 226, 240, 0.07);
+  --accent: #ffa75c;
+  --accent-soft: rgba(242, 140, 40, 0.2);
+  --fill: #f28c28;
+  --accent-text: #1a1209;
+  --danger: #ff8a80;
+  --good: #57d68a;
+  --blue: #82b6ff;
+  --violet: #c4a1ff;
+  --amber: #ffbd66;
+  --shadow: none;
+  --glass: #20242b;
+  --glass-border: rgba(220, 226, 240, 0.12);
+  --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+
+/* Liquid Glass: la luz del fondo sale del color del estudio. */
+:root[data-estilo='cristal'] {
+  --bg: #f1eff0;
+  --lienzo:
+    radial-gradient(60vmax 48vmax at 6% -8%, color-mix(in srgb, var(--tint, #f28c28) 34%, transparent), transparent 70%),
+    radial-gradient(54vmax 46vmax at 106% 24%, rgba(116, 150, 232, 0.26), transparent 70%),
+    radial-gradient(60vmax 50vmax at 34% 114%, rgba(214, 130, 190, 0.2), transparent 70%),
+    #f1eff0;
+  --surface: rgba(255, 255, 255, 0.62);
+  --field: rgba(255, 255, 255, 0.66);
+  --raised: rgba(255, 255, 255, 0.92);
+  --sheet: rgba(247, 246, 248, 0.95);
+  --muted: #4b505b;
+  --edge: 1px solid rgba(255, 255, 255, 0.75);
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 8px 26px rgba(60, 46, 60, 0.09);
+  --blur: blur(20px) saturate(160%);
+  --radius: 20px;
+  --danger: #9f1913;
+  --good: #0d5c2e;
+  --blue: #154f94;
+  --violet: #5c2fa0;
+  --amber: #743e00;
+  --glass: rgba(252, 251, 252, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.7);
+  --glass-shine: rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 14px 36px rgba(60, 46, 60, 0.2);
+  --blur-bar: blur(24px) saturate(180%);
+}
+:root[data-estilo='cristal'][data-tema='oscuro'] {
+  --bg: #0f0f14;
+  --lienzo:
+    radial-gradient(60vmax 48vmax at 6% -8%, color-mix(in srgb, var(--tint, #f28c28) 30%, transparent), transparent 70%),
+    radial-gradient(54vmax 46vmax at 106% 24%, rgba(48, 84, 170, 0.32), transparent 70%),
+    radial-gradient(60vmax 50vmax at 34% 114%, rgba(128, 52, 108, 0.26), transparent 70%),
+    #0f0f14;
+  --surface: rgba(34, 35, 44, 0.6);
+  --field: rgba(226, 230, 245, 0.1);
+  --raised: rgba(226, 230, 245, 0.24);
+  --sheet: rgba(24, 24, 31, 0.95);
+  --muted: #b9bec9;
+  --edge: 1px solid rgba(226, 230, 245, 0.12);
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 30px rgba(0, 0, 0, 0.28);
+  --danger: #ff9a91;
+  --good: #63e098;
+  --blue: #93c1ff;
+  --violet: #ceb0ff;
+  --amber: #ffc67d;
+  --glass: rgba(34, 35, 44, 0.74);
+  --glass-border: rgba(226, 230, 245, 0.14);
+  --glass-shine: rgba(255, 255, 255, 0.12);
+  --glass-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-estilo='cristal'] { --surface: #fdfcfd; --glass: #fdfcfd; --sheet: #f7f6f8; --blur: none; --blur-bar: none; }
+  :root[data-estilo='cristal'][data-tema='oscuro'] { --surface: #1d1e25; --glass: #22232b; --sheet: #18181f; }
+}

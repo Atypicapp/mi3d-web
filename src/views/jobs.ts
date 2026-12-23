@@ -1,3 +1,4 @@
+import { removeWithUndo } from '../undo';
 import { pickSlicerFile } from './slicer';
 import { catalogue } from '../data';
 import { compute } from '../engine';
@@ -21,7 +22,7 @@ import {
   type PrintJob,
   type SupplyUse
 } from '../models';
-import { isLoaded, list, remove, save } from '../store';
+import { isLoaded, list, save } from '../store';
 import { duration, eur, h, norm, num, toNum } from '../ui';
 
 // ---------------------------------------------------------------------------------------------
@@ -303,7 +304,7 @@ export function jobEditorView(id: string): HTMLElement {
         location.hash = `#/calcular/${copy.id}`;
       } }, 'Duplicar'),
       h('button', { class: 'btn danger', type: 'button', onclick: async () => {
-        if (confirm('¿Borrar este cálculo?')) { await remove(job.id); location.hash = '#/calcular'; }
+        if (confirm('¿Borrar este cálculo?')) { await removeWithUndo(job.id, 'Cálculo borrado'); location.hash = '#/calcular'; }
       } }, 'Borrar')
     );
   }

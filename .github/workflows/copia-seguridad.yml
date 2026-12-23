@@ -14,6 +14,14 @@ permissions:
 jobs:
   copia:
     runs-on: ubuntu-latest
+    services:
+      # Base de datos vacía y desechable, solo para comprobar que la copia se restaura.
+      prueba:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: prueba
+        ports: ['55432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -45,6 +53,10 @@ jobs:
         run: |
           tar czf - copia | gpg --batch --pinentry-mode loopback --symmetric --cipher-algo AES256 --passphrase-fd 3 -o copia.tar.gz.gpg 3<<<"$SUPABASE_DB_PASSWORD"
           rm -rf copia
+      - name: Comprobar que se puede restaurar
+        env:
+          PRUEBA_URL: postgres://postgres:prueba@127.0.0.1:55432/postgres
+        run: scripts/probar-restauracion.sh copia.tar.gz.gpg
       - uses: actions/upload-artifact@v4
         with:
           name: copia-mi3d-${{ github.run_number }}

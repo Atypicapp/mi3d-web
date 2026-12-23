@@ -3,7 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#1f272c" />
+    <meta name="theme-color" id="color-barra" content="#f1eff0" />
+    <script>
+      // Antes de pintar nada: el estilo y el tema guardados (mismas claves que src/apariencia.ts).
+      (function () {
+        var a = {};
+        try { a = JSON.parse(localStorage.getItem('mi3d-apariencia')) || {}; } catch (e) { /* de serie */ }
+        var oscuro = a.tema === 'oscuro' || (a.tema !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches);
+        var normal = a.estilo === 'normal';
+        document.documentElement.dataset.estilo = normal ? 'normal' : 'cristal';
+        document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro';
+        document.getElementById('color-barra').content = oscuro ? (normal ? '#0e1013' : '#0f0f14') : (normal ? '#f4f4f6' : '#f1eff0');
+      })();
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Mi3D" />

@@ -2,11 +2,12 @@ import { settings } from '../data';
 import { SECTIONS, parseBackup, runImport, type BackupInfo } from '../importer';
 import { PROFIT_MODES, ROUNDINGS, SETTINGS_ID, label } from '../models';
 import { currentStudioEntry, wipeLocalStudios } from '../studios';
-import { clearLocal, getSyncState, pendingCount, pull, save } from '../store';
+import { clearLocal, discardRejected, flush, getSyncState, pendingCount, pull, rejected, retryRejected, save } from '../store';
 import { supabase } from '../supabase';
 import { iconEl } from '../icons';
 import { MORE_GROUPS, type NavLink } from '../nav';
 import { h, lock, openForm, type Field } from '../ui';
+import { look, setLook, type Look } from '../apariencia';
 
 // ---------------------------------------------------------------------------------------------
 // Menú «Más»
@@ -21,13 +22,19 @@ export function moreView(email: string, onLogout: () => void): HTMLElement {
     'section',
     {},
     h('header', { class: 'page-head' }, h('h1', {}, 'Más')),
+    ...rejected().map((r) =>
+      h('div', { class: 'notice' },
+        h('strong', {}, `No se ha podido guardar: ${String(r.data.title || r.data.name || r.kind)}`),
+        h('p', {}, `La base de datos no lo ha aceptado (${r.error}). El cambio sigue en este dispositivo.`),
+        h('button', { class: 'btn small', type: 'button', onclick: () => void retryRejected() }, 'Reintentar'),
+        h('button', { class: 'btn small danger', type: 'button', onclick: () => { if (confirm('Se perderá este cambio y se recuperará lo último guardado. ¿Seguir?')) void discardRejected(r.id); } }, 'Descartar'))),
     ...MORE_GROUPS.flatMap((g) => [h('h3', {}, g.title), h('div', { class: 'list' }, ...g.links.map(link))]),
     h('h3', {}, 'Cuenta'),
     h('div', { class: 'card' },
       h('div', { class: 'line' }, h('span', {}, 'Sesión'), h('span', {}, email)),
       h('div', { class: 'line' }, h('span', {}, 'Sincronización'), h('span', {}, getSyncState())),
       h('div', { class: 'line' }, h('span', {}, 'Cambios sin enviar'), h('span', {}, String(pending))),
-      h('button', { class: 'btn block', type: 'button', onclick: () => void pull() }, 'Sincronizar ahora'),
+      h('button', { class: 'btn block', type: 'button', onclick: () => void pull().then(flush) }, 'Sincronizar ahora'),
       h('button', {
         class: 'btn danger block',
         type: 'button',
@@ -90,6 +97,30 @@ const docFields: Field[] = [
   { key: 'documentFooter', label: 'Pie de los documentos', type: 'textarea' }
 ];
 
+/** Estilo, tema y barra: solo para este dispositivo. */
+function lookCard(): HTMLElement {
+  const a = look();
+  const style = (value: Look['estilo'], name: string, text: string) =>
+    h('label', { class: 'look' },
+      h('input', { type: 'radio', name: 'estilo', value, checked: a.estilo === value, onchange: () => setLook({ estilo: value }) }),
+      h('span', { class: `look-prev ${value}`, 'aria-hidden': 'true' }, h('i', {}), h('i', {}), h('b', {})),
+      h('span', {}, name, h('small', {}, text)));
+  const themes: [Look['tema'], string][] = [['claro', 'Claro'], ['oscuro', 'Oscuro'], ['auto', 'Automático']];
+  const seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Tema' },
+    ...themes.map(([value, name]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(a.tema === value), onclick: (e: Event) => {
+      setLook({ tema: value });
+      seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b === e.currentTarget)));
+    } }, name)));
+  return h('div', { class: 'card' },
+    h('h3', {}, 'Apariencia'),
+    h('div', { class: 'looks', role: 'radiogroup', 'aria-label': 'Estilo' }, style('cristal', 'Liquid Glass', 'Translúcido'), style('normal', 'Normal', 'Limpio y ligero')),
+    seg,
+    h('label', { class: 'line' },
+      h('span', {}, 'Contraer barra de navegación al desplazarse', h('small', {}, 'En móvil y tablet: se encoge al bajar y vuelve al subir')),
+      h('input', { type: 'checkbox', class: 'switch', checked: a.contraer, onchange: (e: Event) => setLook({ contraer: (e.target as HTMLInputElement).checked }) })),
+    h('p', { class: 'explain' }, 'Solo cambia en este dispositivo: así cada uno lo tiene a su gusto.'));
+}
+
 export function settingsView(): HTMLElement {
   const s = settings();
   const edit = (title: string, fields: Field[]) =>
@@ -101,6 +132,7 @@ export function settingsView(): HTMLElement {
     'section',
     {},
     h('header', { class: 'page-head' }, h('a', { class: 'btn', href: '#/mas' }, '‹ Más'), h('h1', {}, 'Ajustes')),
+    lookCard(),
     h('div', { class: 'card' },
       h('h3', {}, 'Estudio'),
       row('Nombre', s.studioName || '—'),

@@ -1,3 +1,4 @@
+import { removeWithUndo } from '../undo';
 import { catalogue, settings } from '../data';
 import { sendButtons, sendToClientCard } from './messages';
 import { mediaGallery } from './gallery';
@@ -37,8 +38,9 @@ import {
   type Payment
 } from '../sales';
 import { sortableTable, viewSwitch, type TableSort } from './table';
+import { priorityBadge, statusBadge } from './status';
 import { effectiveUnitPrice } from '../promos';
-import { isLoaded, list, remove } from '../store';
+import { isLoaded, list } from '../store';
 import { eur, h, norm, num, toNum } from '../ui';
 import { codesIn, generatorBase, generatorUrl, projectOf } from '../generator';
 
@@ -92,7 +94,7 @@ export function ordersView(): HTMLElement {
         { title: 'Número', cell: (o) => documentNumber('quote', o, s), value: (o) => o.number },
         { title: 'Título', cell: (o) => o.title, value: (o) => o.title },
         { title: 'Cliente', cell: (o) => cname(o), value: (o) => cname(o) },
-        { title: 'Estado', cell: (o) => statusLabel(o.status), value: (o) => statusLabel(o.status) },
+        { title: 'Estado', cell: (o) => statusBadge(o.status), value: (o) => statusLabel(o.status) },
         { title: 'Entrega', cell: (o) => (o.dueDate ? fmtDate(o.dueDate) : ''), value: (o) => o.dueDate ?? '' },
         { title: 'Total', num: true, cell: (o) => eur(totals(o).total), value: (o) => totals(o).total },
         { title: 'Pendiente', num: true, cell: (o) => (o.status === 'cancelled' ? '' : eur(totals(o).pending)), value: (o) => (o.status === 'cancelled' ? 0 : totals(o).pending) }
@@ -101,7 +103,6 @@ export function ordersView(): HTMLElement {
     }
     for (const o of items) {
       const t = totals(o);
-      const urgent = o.priority === 'urgent' || o.priority === 'high';
       body.append(
         h(
           'a',
@@ -110,7 +111,8 @@ export function ordersView(): HTMLElement {
             'span',
             { class: 'row-main' },
             h('strong', {}, `${documentNumber('quote', o, s)} · ${o.title || cname(o)}`),
-            h('small', {}, [cname(o), statusLabel(o.status), o.dueDate ? `entrega ${fmtDate(o.dueDate)}` : '', urgent ? label(PRIORITIES, o.priority) : ''].filter(Boolean).join(' · '))
+            h('small', {}, [cname(o), o.dueDate ? `entrega ${fmtDate(o.dueDate)}` : ''].filter(Boolean).join(' · ')),
+            h('span', { class: 'row-tags' }, statusBadge(o.status), priorityBadge(o))
           ),
           h('span', { class: 'row-side' }, h('strong', {}, eur(t.total)), t.pending > 0.004 && o.status !== 'cancelled' ? h('small', { class: 'warn' }, `Pendiente ${eur(t.pending)}`) : t.fullyPaid ? h('small', { class: 'ok' }, 'Pagado') : null)
         )
@@ -383,7 +385,7 @@ export function orderEditorView(id: string): HTMLElement {
         await saveOrder(copy);
         location.hash = `#/pedidos/${copy.id}`;
       } }, 'Duplicar'),
-      h('button', { class: 'btn danger', type: 'button', onclick: async () => { if (confirm('¿Borrar este pedido?')) { await remove(o.id); location.hash = '#/pedidos'; } } }, 'Borrar')
+      h('button', { class: 'btn danger', type: 'button', onclick: async () => { if (confirm('¿Borrar este pedido?')) { await removeWithUndo(o.id, 'Pedido borrado'); location.hash = '#/pedidos'; } } }, 'Borrar')
     );
   }
 

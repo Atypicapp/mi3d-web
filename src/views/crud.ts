@@ -1,4 +1,5 @@
-import { list, remove, save } from '../store';
+import { list, save } from '../store';
+import { removeWithUndo } from '../undo';
 import { h, norm, openForm, type Field } from '../ui';
 import { sortableTable, viewSwitch, type Column, type TableSort } from './table';
 
@@ -43,7 +44,7 @@ export function crudView<T extends { id: string; archived?: boolean }>(cfg: Crud
       fields: cfg.fields,
       initial: item,
       onSave: async (v) => void (await save(cfg.kind, v, v.id)),
-      onDelete: () => remove(item.id)
+      onDelete: () => removeWithUndo(item.id, `Borrado: ${cfg.row(item).title}`)
     });
 
   const paint = () => {

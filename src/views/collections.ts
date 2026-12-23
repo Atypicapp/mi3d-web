@@ -86,8 +86,8 @@ export function collectionsView(): HTMLElement {
     root.replaceChildren(...[
       h('header', { class: 'page-head' }, h('a', { class: 'btn', href: '#/mas' }, '‹ Más'), h('h1', {}, 'Cobros')),
       h('div', { class: 'card' },
-        h('div', { class: 'line' }, h('span', {}, 'Pendiente'), h('strong', { class: 'warn' }, eur(pending.reduce((a, o) => a + totals(o).pending, 0)))),
-        h('div', { class: 'line' }, h('span', {}, 'Cobrado este mes'), h('strong', { class: 'ok' }, eur(collected)))),
+        h('div', { class: 'line' }, h('span', {}, 'Pendiente', h('small', {}, 'Lo que falta por pagar de pedidos aceptados, impresos o entregados')), h('strong', { class: 'warn' }, eur(pending.reduce((a, o) => a + totals(o).pending, 0)))),
+        h('div', { class: 'line' }, h('span', {}, 'Cobrado este mes', h('small', {}, 'Pagos y señales registrados desde el día 1')), h('strong', { class: 'ok' }, eur(collected)))),
       deposits.length ? h('h3', {}, 'Esperando la señal') : null,
       deposits.length ? h('div', { class: 'stack' }, ...deposits.map((o) => row(o, depositMissing(o), `Señal del ${Math.round(o.depositPercent)} %`))) : null,
       h('h3', {}, 'Pendiente de cobro'),

@@ -83,7 +83,7 @@ export async function loadStudios(): Promise<StudioEntry[]> {
 /** Cambia los ajustes de un estudio, esté o no cargado en este dispositivo. */
 async function patchSettings(id: string, patch: Record<string, unknown>): Promise<void> {
   if (id === STUDIO) {
-    await save('settings', { ...settings(), ...patch }, settingsIdFor(id));
+    await save('settings', { ...settings(), ...patch }, settingsIdFor(id), true);
     return;
   }
   const sid = settingsIdFor(id);
@@ -173,16 +173,38 @@ function luminance(hex: string): number {
   return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
 }
 
-/** El estudio naranja de serie mantiene el aspecto de siempre; los demás colorean botones y resaltados. */
-export function applyStudioColor(hex: string): void {
-  const root = document.documentElement;
-  const valid = /^#[0-9a-f]{6}$/i.test(hex) ? hex : DEFAULT_TINT;
-  if (valid.toUpperCase() === DEFAULT_TINT) {
-    for (const k of ['--accent', '--accent-text', '--accent-soft']) root.style.removeProperty(k);
-    return;
+type Rgb = [number, number, number];
+const toRgb = (hex: string): Rgb => { const v = parseInt(hex.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
+const toHex = (c: Rgb): string => '#' + c.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
+const contrast = (a: string, b: string): number => {
+  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+};
+/** Acerca el color a negro o a blanco hasta que se lee bien sobre `on`. */
+function readable(hex: string, on: string, toward: 'black' | 'white', ratio: number): string {
+  const c = toRgb(hex);
+  const end = toward === 'black' ? 0 : 255;
+  for (let k = 0; k <= 1; k += 0.03) {
+    const out = toHex(c.map((x) => x + (end - x) * k) as Rgb);
+    if (contrast(out, on) >= ratio) return out;
   }
-  const v = parseInt(valid.slice(1), 16);
-  root.style.setProperty('--accent', valid);
-  root.style.setProperty('--accent-text', luminance(valid) > 0.45 ? '#1a1209' : '#ffffff');
-  root.style.setProperty('--accent-soft', `rgba(${(v >> 16) & 255}, ${(v >> 8) & 255}, ${v & 255}, 0.16)`);
+  return toward === 'black' ? '#000000' : '#ffffff';
+}
+
+let tint = DEFAULT_TINT;
+/** Color del estudio en botones y resaltados, ajustado para que se lea en claro y en oscuro. */
+export function applyStudioColor(hex: string = tint): void {
+  tint = /^#[0-9a-f]{6}$/i.test(hex) ? hex : DEFAULT_TINT;
+  const root = document.documentElement;
+  const dark = root.dataset.tema === 'oscuro';
+  const set = (k: string, v: string) => root.style.setProperty(k, v);
+  const [r, g, b] = toRgb(tint);
+  // Texto y líneas sobre las tarjetas (con su fondo suave del mismo color por debajo).
+  set('--accent', dark ? readable(tint, '#4c3823', 'white', 4.8) : readable(tint, '#f2e6dc', 'black', 5));
+  // Botones: el color del estudio tal cual, con letra blanca o negra según cuál se lea bien.
+  const light = contrast(tint, '#ffffff') >= 4.5;
+  set('--fill', tint);
+  set('--accent-text', light ? '#ffffff' : '#140d06');
+  set('--accent-soft', `rgba(${r}, ${g}, ${b}, 0.15)`);
+  set('--tint', tint);
 }

@@ -2,16 +2,31 @@ import { catalogue, settings } from './data';
 import { itemNeeds } from './queue';
 import { filamentOf, nowIso, SETTINGS_ID, supplyOf, type PrintJob } from './models';
 import { productOf, STATUS_DATE, type DocKind, type Order } from './sales';
-import { get, save } from './store';
+import { get, list, pull, save } from './store';
+
+const sameYear = (a: unknown, b: unknown): boolean => String(a ?? '').slice(0, 4) === String(b ?? '').slice(0, 4);
+
+/** Presupuestos del mismo año con el número repetido (dos creados a la vez sin conexión). */
+export function repeatedNumbers(orders: Order[]): Order[][] {
+  const groups = new Map<string, Order[]>();
+  for (const o of orders) {
+    if (!(o.number > 0)) continue;
+    const k = `${String(o.quoteDate ?? '').slice(0, 4)}-${o.number}`;
+    groups.set(k, [...(groups.get(k) ?? []), o]);
+  }
+  return [...groups.values()].filter((g) => g.length > 1);
+}
 
 /** Guarda el pedido. Si es nuevo le da el siguiente número de presupuesto. */
 export async function saveOrder(o: Order): Promise<void> {
+  // Un número nuevo: antes se mira si el otro dispositivo ya ha usado el siguiente.
+  if (!(o.number > 0)) await Promise.race([pull(), new Promise((ok) => setTimeout(ok, 4000))]);
   const s = settings();
   if (!(o.number > 0)) {
-    o.number = s.nextQuoteNumber;
-    await save('settings', { ...s, nextQuoteNumber: o.number + 1 }, SETTINGS_ID);
+    o.number = Math.max(s.nextQuoteNumber, ...list('order').filter((d) => d.id !== o.id && sameYear(d.data.quoteDate, o.quoteDate)).map((d) => Number(d.data.number ?? 0) + 1));
+    await save('settings', { ...s, nextQuoteNumber: o.number + 1 }, SETTINGS_ID, true);
   } else if (o.number >= s.nextQuoteNumber) {
-    await save('settings', { ...s, nextQuoteNumber: o.number + 1 }, SETTINGS_ID);
+    await save('settings', { ...s, nextQuoteNumber: o.number + 1 }, SETTINGS_ID, true);
   }
   await save('order', o, o.id);
 }
@@ -21,11 +36,11 @@ export async function ensureDocNumber(o: Order, kind: DocKind): Promise<void> {
   const s = settings();
   if (kind === 'deliveryNote' && !o.deliveryNoteNumber) {
     o.deliveryNoteNumber = s.nextDeliveryNoteNumber;
-    await save('settings', { ...s, nextDeliveryNoteNumber: o.deliveryNoteNumber + 1 }, SETTINGS_ID);
+    await save('settings', { ...s, nextDeliveryNoteNumber: o.deliveryNoteNumber + 1 }, SETTINGS_ID, true);
     await save('order', o, o.id);
   } else if (kind === 'proforma' && !o.proformaNumber) {
     o.proformaNumber = s.nextProformaNumber;
-    await save('settings', { ...s, nextProformaNumber: o.proformaNumber + 1 }, SETTINGS_ID);
+    await save('settings', { ...s, nextProformaNumber: o.proformaNumber + 1 }, SETTINGS_ID, true);
     await save('order', o, o.id);
   }
 }
@@ -54,7 +69,7 @@ function moveInventory(job: PrintJob, times: number, sign: 1 | -1): void {
         spools += 1;
       }
     }
-    void save('filament', { ...d.data, remainingWeight: remaining, spoolsInStock: spools }, d.id);
+    void save('filament', { ...d.data, remainingWeight: remaining, spoolsInStock: spools }, d.id, true);
   }
   const pieces = Math.max(job.pieces, 1);
   for (const u of job.supplies) {
@@ -62,10 +77,10 @@ function moveInventory(job: PrintJob, times: number, sign: 1 | -1): void {
     if (!d) continue;
     const sp = supplyOf(d.data);
     const qty = u.quantity * (u.perPiece ? pieces : 1) * times;
-    void save('supply', { ...d.data, stock: Math.max(0, sp.stock - sign * qty) }, d.id);
+    void save('supply', { ...d.data, stock: Math.max(0, sp.stock - sign * qty) }, d.id, true);
   }
   const jd = get(job.id);
-  if (jd) void save('job', { ...jd.data, timesPrinted: Math.max(0, Number(jd.data.timesPrinted ?? 0) + sign * times) }, jd.id);
+  if (jd) void save('job', { ...jd.data, timesPrinted: Math.max(0, Number(jd.data.timesPrinted ?? 0) + sign * times) }, jd.id, true);
 }
 
 function moveMaterial(o: Order, sign: 1 | -1): void {
@@ -82,7 +97,7 @@ function moveProductStock(o: Order, sign: 1 | -1): void {
     if (!d) continue;
     const p = productOf(d.data);
     const qty = Math.round(item.quantity);
-    void save('product', { ...d.data, stock: Math.max(0, p.stock - sign * qty), soldCount: Math.max(0, p.soldCount + sign * qty) }, d.id);
+    void save('product', { ...d.data, stock: Math.max(0, p.stock - sign * qty), soldCount: Math.max(0, p.soldCount + sign * qty) }, d.id, true);
   }
 }
 

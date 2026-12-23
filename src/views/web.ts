@@ -19,7 +19,7 @@ export function webSettingsView(): HTMLElement {
   };
 
   const persist = async () => {
-    await save('settings', { ...settings(), ...draft }, SETTINGS_ID);
+    await save('settings', { ...settings(), ...draft }, SETTINGS_ID, true);
     const t = (tokenInput as HTMLInputElement).value.trim();
     if (t) {
       await setToken(t);

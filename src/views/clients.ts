@@ -1,3 +1,4 @@
+import { removeWithUndo } from '../undo';
 import { NOTE_KINDS, STAGES, allClients, followUpCalendar, followUpDue, instagramHandle, needingFollowUp, statsFor, type ClientNote, type ClientStats } from '../crm';
 import { duplicateGroups, duplicateMatches, mergeClients, mergedClient } from '../duplicates';
 import { whatsappNumber, whatsappUrl } from '../messages';
@@ -237,7 +238,7 @@ export function clientView(id: string): HTMLElement {
       h('button', {
         class: 'btn danger block', type: 'button', onclick: async () => {
           if (!confirm('¿Borrar este cliente? Sus pedidos se conservan, pero quedarán sin cliente.')) return;
-          await remove(c.id);
+          await removeWithUndo(c.id, 'Cliente borrado');
           location.hash = '#/mas/clientes';
         }
       }, 'Borrar cliente')

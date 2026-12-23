@@ -3,15 +3,15 @@ import { compute } from '../engine';
 import { expenseOf, intervalOf, ordersFrom, periodTitle, summarize, isPurchase } from '../finance';
 import { iconEl } from '../icons';
 import { needingFollowUp } from '../crm';
-import { clientName, clientOf, costPerGram, filamentName, isLowStock, label, supplyName, totalGrams } from '../models';
+import { clientName, clientOf, costPerGram, filamentName, isLowStock, supplyName, totalGrams } from '../models';
 import { printQueue } from '../queue';
 import { allPosts, isPublished } from '../social';
-import { ORDER_STATUSES, documentNumber, fmtDate, isOpenStatus, totals, type Order } from '../sales';
+import { documentNumber, fmtDate, isOpenStatus, totals, type Order } from '../sales';
 import { list } from '../store';
 import { hasSeveralStudios } from '../studios';
 import { duration, eur, h, num } from '../ui';
-
-const stateLabel = (s: string): string => label(ORDER_STATUSES, s);
+import { statusBadge } from './status';
+import { repeatedNumbers } from '../orderops';
 
 /** Fecha más reciente de un pedido (para «actividad reciente»). */
 const lastActivity = (o: Order): number =>
@@ -54,20 +54,23 @@ export function dashboardView(): HTMLElement {
     .filter((p) => p.scheduledDate && !isPublished(p))
     .sort((a, b) => Date.parse(a.scheduledDate as string) - Date.parse(b.scheduledDate as string));
 
-  const stat = (text: string, value: string, sub = '', href = '', cls = '') =>
-    h(href ? 'a' : 'div', { class: `stat ${cls}`.trim(), ...(href ? { href } : {}) }, h('small', {}, text), h('strong', {}, value), sub ? h('small', { class: 'muted' }, sub) : null);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const repeated = repeatedNumbers(orders);
+
+  const stat = (text: string, value: string, explain: string, href = '', cls = '') =>
+    h(href ? 'a' : 'div', { class: `stat ${cls}`.trim(), ...(href ? { href } : {}) }, h('small', {}, text), h('strong', {}, value), h('p', { class: 'explain' }, explain));
 
   const quick = (href: string, icon: string, text: string, primary = false) =>
     h('a', { class: primary ? 'quick primary' : 'quick', href }, iconEl(icon, 20), h('span', {}, text));
 
-  const panel = (title: string, link: [string, string] | null, ...children: (HTMLElement | null)[]) =>
-    h('section', { class: 'panel' }, h('header', { class: 'panel-head' }, h('h2', {}, title), link ? h('a', { href: link[0] }, link[1]) : null), ...children);
+  const panel = (title: string, explain: string, link: [string, string] | null, ...children: (HTMLElement | null)[]) =>
+    h('section', { class: 'panel' }, h('header', { class: 'panel-head' }, h('div', {}, h('h2', {}, title), h('p', { class: 'explain' }, explain)), link ? h('a', { href: link[0] }, link[1]) : null), ...children);
 
   const empty = (text: string) => h('p', { class: 'empty small' }, text);
 
   const orderRow = (o: Order, side: string, warn = false) =>
     h('a', { class: 'row compact', href: `#/pedidos/${o.id}` },
-      h('span', { class: 'row-main' }, h('strong', {}, orderTitle(o)), h('small', {}, [cname(o), stateLabel(o.status)].filter(Boolean).join(' · '))),
+      h('span', { class: 'row-main' }, h('strong', {}, orderTitle(o)), cname(o) && o.title ? h('small', {}, cname(o)) : null, h('span', { class: 'row-tags' }, statusBadge(o.status))),
       h('span', { class: warn ? 'row-side warn' : 'row-side' }, side));
 
   const noData = cat.jobs.length === 0 && filaments.length === 0 && orders.length === 0;
@@ -83,22 +86,27 @@ export function dashboardView(): HTMLElement {
           h('p', { class: 'muted' }, 'Importa tus datos de la app de iPhone desde Más › Importar, o empieza añadiendo filamentos e impresoras.'),
           h('a', { class: 'btn primary block', href: '#/mas/importar' }, 'Importar datos de I3D'))
       : null,
+    repeated.length
+      ? h('div', { class: 'notice' }, h('strong', {}, 'Hay números de presupuesto repetidos'),
+          h('p', {}, 'Se crearon a la vez en dos dispositivos. Duplica uno de los dos y borra el original para darle un número nuevo.'),
+          ...repeated.flatMap((g) => g.map((o) => h('a', { class: 'btn small', href: `#/pedidos/${o.id}` }, orderTitle(o)))))
+      : null,
     h('div', { class: 'stats' },
-      stat('Pedidos abiertos', String(open.length), `${orders.filter((o) => o.status === 'quote').length} presupuestos`, '#/pedidos'),
-      stat('Por cobrar', eur(receivable), 'Pedidos aceptados o entregados', '#/pedidos', receivable > 0.004 ? 'attn' : ''),
-      stat(`Ventas · ${periodTitle('month', now)}`, eur(month.sales), `Beneficio neto ${eur(month.netProfit)}`, '#/mas/resumen'),
-      stat('En cola de impresión', queue.entries.length ? duration(queue.minutes) : '—', queue.finish ? `Termina ${queue.finish.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}` : 'Nada pendiente', '#/mas/cola'),
-      stat('Filamento en stock', `${num(stockG / 1000, 2)} kg`, `Valor ${eur(stockValue)}`, '#/inventario'),
-      stat('Margen medio', cat.jobs.length ? `${num(avgMargin, 0)} %` : '—', `${cat.jobs.length} ${cat.jobs.length === 1 ? 'cálculo' : 'cálculos'} · ${clients.length} ${clients.length === 1 ? 'cliente' : 'clientes'}`, '#/calcular')
+      stat('Pedidos abiertos', String(open.length), `Sin entregar todavía. ${orders.filter((o) => o.status === 'quote').length} son presupuestos.`, '#/pedidos'),
+      stat('Por cobrar', eur(receivable), 'Lo que falta por pagar de los pedidos ya aceptados.', '#/mas/cobros', receivable > 0.004 ? 'attn' : ''),
+      stat(`Ventas · ${periodTitle('month', now)}`, eur(month.sales), `Pedidos aceptados este mes, con IVA. Beneficio neto: ${eur(month.netProfit)}.`, '#/mas/resumen'),
+      stat('En cola de impresión', queue.entries.length ? duration(queue.minutes) : '—', queue.finish ? `Horas de impresión pendientes. Acaba el ${queue.finish.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}.` : 'No hay nada pendiente de imprimir.', '#/mas/cola'),
+      stat('Filamento en stock', `${num(stockG / 1000, 2)} kg`, `Lo que te queda en bobinas. Vale ${eur(stockValue)}.`, '#/inventario'),
+      stat('Margen medio', cat.jobs.length ? `${num(avgMargin, 0)} %` : '—', cat.jobs.length ? `Parte del precio que es beneficio, de media en ${cat.jobs.length === 1 ? 'tu cálculo' : `tus ${cat.jobs.length} cálculos`}.` : 'Saldrá cuando tengas algún cálculo.', '#/calcular')
     ),
     h('div', { class: 'dash-grid' },
-      panel('Próximas entregas', ['#/pedidos', 'Ver pedidos'],
+      panel('Próximas entregas', 'Pedidos abiertos con fecha, del más urgente al menos.', ['#/pedidos', 'Ver pedidos'],
         ...(dueSoon.length
-          ? dueSoon.map((o) => orderRow(o, fmtDate(o.dueDate), Date.parse(o.dueDate as string) < now.getTime()))
+          ? dueSoon.map((o) => orderRow(o, fmtDate(o.dueDate), Date.parse(o.dueDate as string) < today))
           : [empty('Sin entregas con fecha. Añade «Entrega prevista» a tus pedidos.')])),
-      panel('Actividad reciente', ['#/pedidos', 'Todos'],
+      panel('Actividad reciente', 'Los últimos pedidos que han cambiado de estado.', ['#/pedidos', 'Todos'],
         ...(recent.length ? recent.map((o) => orderRow(o, eur(totals(o).total))) : [empty('Aún no hay pedidos.')])),
-      panel('Siguiente en la cola', ['#/mas/cola', 'Abrir cola'],
+      panel('Siguiente en la cola', 'Lo próximo que toca imprimir y cuánto tarda.', ['#/mas/cola', 'Abrir cola'],
         ...(queue.entries.length
           ? queue.entries.slice(0, 4).map((e) =>
               h('a', { class: 'row compact', href: '#/mas/cola' },
@@ -106,20 +114,20 @@ export function dashboardView(): HTMLElement {
                 h('span', { class: 'row-side' }, duration(e.minutes))))
           : [empty('No hay impresiones pendientes.')])),
       followUps.length
-        ? panel('Contactar con', ['#/mas/clientes', 'Clientes'],
+        ? panel('Contactar con', 'Clientes con un seguimiento para hoy o atrasado.', ['#/mas/clientes', 'Clientes'],
             ...followUps.slice(0, 5).map((c) =>
               h('a', { class: 'row compact', href: `#/mas/clientes/${c.id}` },
                 h('span', { class: 'row-main' }, h('strong', {}, clientName(c)), h('small', {}, c.phone || c.email)),
                 h('span', { class: 'row-side warn' }, fmtDate(c.nextFollowUp)))))
         : null,
       planned.length
-        ? panel('Publicaciones programadas', ['#/mas/publicaciones', 'Publicaciones'],
+        ? panel('Publicaciones programadas', 'Lo que tienes previsto subir a Instagram y TikTok.', ['#/mas/publicaciones', 'Publicaciones'],
             ...planned.slice(0, 4).map((p) =>
               h('a', { class: 'row compact', href: `#/mas/publicaciones/${p.id}` },
                 h('span', { class: 'row-main' }, h('strong', {}, p.title || 'Publicación sin título'), h('small', {}, p.platform === 'tiktok' ? 'TikTok' : 'Instagram')),
                 h('span', { class: Date.parse(p.scheduledDate as string) < now.getTime() ? 'row-side warn' : 'row-side' }, fmtDate(p.scheduledDate)))))
         : null,
-      panel('Reponer pronto', ['#/inventario', 'Inventario'],
+      panel('Reponer pronto', 'Material por debajo del mínimo que has puesto.', ['#/inventario', 'Inventario'],
         ...(low.length || lowSupplies.length
           ? [
               ...low.map((f) => h('div', { class: 'line' }, h('span', {}, `${f.brand} ${filamentName(f)}`.trim()), h('span', { class: 'warn' }, totalGrams(f) <= 0 ? 'Agotado' : `${num(totalGrams(f), 0)} g`))),

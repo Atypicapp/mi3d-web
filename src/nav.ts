@@ -40,7 +40,7 @@ export const MORE_GROUPS: { title: string; links: NavLink[] }[] = [
     title: 'Estudio',
     links: [
       { href: '#/mas/estudios', icon: 'estudios', title: 'Estudios', sub: 'Cambiar de estudio o crear otro' },
-      { href: '#/mas/ajustes', icon: 'ajustes', title: 'Ajustes del estudio', sub: 'Costes, precios y documentos' },
+      { href: '#/mas/ajustes', icon: 'ajustes', title: 'Ajustes del estudio', sub: 'Apariencia, costes, precios y documentos' },
       { href: '#/mas/importar', icon: 'importar', title: 'Importar datos de I3D', sub: 'Desde la copia de la app de iPhone' }
     ]
   }

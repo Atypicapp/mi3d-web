@@ -1,3 +1,4 @@
+import { removeWithUndo } from '../undo';
 import { productsById } from '../catalogs';
 import { jpegFlat } from '../catalogweb';
 import { imageEl, uploadBlob } from '../files';
@@ -6,7 +7,7 @@ import {
   type Promotion, type PromoScope, type PromoStyle
 } from '../promos';
 import { productName, type Product } from '../sales';
-import { get, isLoaded, remove, save } from '../store';
+import { get, isLoaded, save } from '../store';
 import { eur, h, norm, toNum } from '../ui';
 
 const stateOf = (p: Promotion): string => (!p.enabled ? 'Desactivada' : isFinished(p) ? 'Terminada' : isLive(p) ? '🟢 En curso' : isUpcoming(p) ? '⏳ Próxima' : '');
@@ -233,7 +234,7 @@ export function promoEditorView(id: string): HTMLElement {
         class: 'btn danger block', type: 'button',
         onclick: async () => {
           if (!confirm('¿Borrar esta oferta?')) return;
-          await remove(p.id);
+          await removeWithUndo(p.id, 'Oferta borrada');
           location.hash = '#/mas/ofertas';
         }
       }, 'Borrar oferta'))

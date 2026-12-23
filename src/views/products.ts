@@ -1,8 +1,9 @@
+import { removeWithUndo } from '../undo';
 import { catalogue } from '../data';
 import { compute, productCost } from '../engine';
 import { uuid } from '../models';
 import { allParts, newProduct, productName, productOf, unitPriceFor, volumeUnit, type Product, type VolumePrice } from '../sales';
-import { isLoaded, list, remove, save } from '../store';
+import { isLoaded, list, save } from '../store';
 import { eur, h, norm, num, toNum } from '../ui';
 import { imageEl } from '../files';
 import { assemblySection } from './assembly';
@@ -244,7 +245,7 @@ export function productEditorView(id: string): HTMLElement {
   if (stored) {
     actions.push(
       h('button', { class: 'btn danger', type: 'button', onclick: async () => {
-        if (confirm('¿Borrar este producto?')) { await remove(p.id); location.hash = back; }
+        if (confirm('¿Borrar este producto?')) { await removeWithUndo(p.id, 'Producto borrado'); location.hash = back; }
       } }, 'Borrar')
     );
   }

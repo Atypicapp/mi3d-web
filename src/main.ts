@@ -1,11 +1,13 @@
 import { catalogEditorView, catalogsView } from './views/catalogs';
 import { promoEditorView, promosView } from './views/promos';
 import { webSettingsView } from './views/web';
+import './temas.css';
 import './style.css';
+import { applyLook } from './apariencia';
 import { registerSW } from 'virtual:pwa-register';
 import { icon } from './icons';
 import { MORE_GROUPS } from './nav';
-import { getSyncState, isLoaded, onChange, pendingCount, start } from './store';
+import { getSyncState, isLoaded, markOpened, onChange, pendingCount, start } from './store';
 import { toast } from './toast';
 import { supabase } from './supabase';
 import { h, lock } from './ui';
@@ -31,6 +33,7 @@ import { queueView } from './views/queue';
 import { collectionsView } from './views/collections';
 
 const app = document.getElementById('app')!;
+applyLook();
 
 const tabs = [
   { id: 'inicio', label: 'Inicio' },
@@ -133,6 +136,7 @@ function render(force = false) {
     if (sub && document.querySelector('[data-editor]')) return;
   }
   lastKey = key;
+  markOpened(); // lo que se dibuja ahora es de lo que partirá cualquier cambio
 
   const here = location.hash || '#/inicio';
   const tabLink = (t: { id: string; label: string }, n: number) => {
@@ -162,8 +166,18 @@ function render(force = false) {
   const scroll = navigated ? 0 : window.scrollY;
   const loading = !isLoaded() && !(tab === 'mas' && !sub);
   app.replaceChildren(h('div', { class: 'shell' }, h('main', { class: 'page', id: 'main' }, loading ? loadingView() : view(tab, sub, third))), nav, syncPill());
+  tidyEditor();
   window.scrollTo(0, scroll);
   updateSync(false);
+}
+
+/** En el móvil, arriba solo quedan volver y Guardar; Duplicar y Borrar pasan al final de la ficha. */
+function tidyEditor(): void {
+  if (window.innerWidth >= 768) return;
+  const actions = document.querySelector('[data-editor] > .page-head .head-actions');
+  const extra = [...(actions?.querySelectorAll('.btn:not(.primary)') ?? [])];
+  if (!extra.length || !actions?.querySelector('.primary')) return;
+  document.querySelector('[data-editor]')!.append(h('div', { class: 'editor-more' }, ...extra));
 }
 
 /** Esqueleto mientras se cargan los datos locales. */
@@ -174,17 +188,17 @@ function loadingView(): HTMLElement {
 // Estado de sincronización: visible siempre en el menú lateral; en móvil y tablet solo cuando hay algo que contar.
 let lastPending = 0;
 function syncPill(): HTMLElement {
-  return h('div', { class: 'sync', role: 'status', 'aria-live': 'polite' }, h('i', {}), h('span', {}));
+  return h('a', { class: 'sync', href: '#/mas', role: 'status', 'aria-live': 'polite' }, h('i', {}), h('span', {}));
 }
 function updateSync(announce = true): void {
   const pill = document.querySelector('.sync');
   if (!pill) return;
   const state = getSyncState();
   const pending = pendingCount();
-  const text = state === 'sin conexión' ? `Sin conexión${pending ? ` · ${pending} sin enviar` : ''}` : state === 'sincronizando' || pending > 0 ? `Sincronizando${pending ? ` (${pending})` : ''}…` : 'Sincronizado';
-  pill.setAttribute('data-state', state === 'sin conexión' ? 'offline' : state === 'sincronizando' || pending > 0 ? 'busy' : 'ok');
+  const text = state === 'error' ? 'Hay cambios sin guardar: ver' : state === 'sin conexión' ? `Sin conexión${pending ? ` · ${pending} sin enviar` : ''}` : state === 'sincronizando' || pending > 0 ? `Sincronizando${pending ? ` (${pending})` : ''}…` : 'Sincronizado';
+  pill.setAttribute('data-state', state === 'error' ? 'error' : state === 'sin conexión' ? 'offline' : state === 'sincronizando' || pending > 0 ? 'busy' : 'ok');
   pill.querySelector('span')!.textContent = text;
-  if (announce && lastPending > 0 && pending === 0 && state === 'ok') toast('Cambios guardados y sincronizados ✓');
+  if (announce && lastPending > 0 && pending === 0 && state === 'ok') toast('Cambios guardados y sincronizados');
   lastPending = pending;
 }
 

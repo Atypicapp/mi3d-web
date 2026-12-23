@@ -1,3 +1,4 @@
+import { removeWithUndo } from '../undo';
 import { settings } from '../data';
 import { imageEl, uploadBlob } from '../files';
 import { nowIso, uuid } from '../models';
@@ -320,7 +321,7 @@ export function postEditorView(id: string): HTMLElement {
         } }, 'Guardar'),
         stored ? h('button', { class: 'btn danger', type: 'button', onclick: async () => {
           if (!confirm('¿Borrar esta publicación? Las fotos del producto no se borran.')) return;
-          await remove(post.id);
+          await removeWithUndo(post.id, 'Publicación borrada');
           location.hash = '#/mas/publicaciones';
         } }, 'Borrar') : null
       )

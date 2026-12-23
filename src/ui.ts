@@ -165,7 +165,7 @@ export function openForm<T extends Record<string, any>>(opts: {
           class: 'btn danger',
           type: 'button',
           onclick: async () => {
-            if (confirm('¿Borrar? Esta acción no se puede deshacer.')) {
+            if (confirm('¿Borrar?')) {
               await opts.onDelete!();
               close();
             }
